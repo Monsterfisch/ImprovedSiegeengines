@@ -1044,42 +1044,44 @@ templates.prepareTent = [[
 ]]
 
 -- placeSiegeTentAtAttackAngle(tribe, type) and placeSiegeTentOrTunnelAtSuitableLocation(tribe,
--- type, kind, x), thiscall: try the narrow band, then the wide one, then the game's own way.
--- ARGS is the argument count, ORIG the game's function with its first five bytes replayed.
+-- type, kind, x), thiscall: try the narrow band, then the wide one, then the game's own way with
+-- the free tile between tents, then without it ([D+0x144] = 1). ARGS is the argument count, ORIG
+-- the game's function with its first five bytes replayed.
 templates.tentWrapper = [[
   mov [D + 0x88], ecx
   push dword [esp + 8]
   push dword [esp + 8]
   call PREPARE
-  mov ecx, [D + 0x88]
-  repeat ARGS
-  push dword [esp + ARGS*4]
-  end repeat
-  call ORIG
+  cmp dword [D + 0x60], 0
+  je .native
+  call .try
   test eax, eax
   jnz .done
-  cmp dword [D + 0x60], 0
-  je .done
   mov eax, [D + 0x94]
   mov [D + 0x64], eax
   mov eax, [D + 0x98]
   mov [D + 0x68], eax
-  mov ecx, [D + 0x88]
-  repeat ARGS
-  push dword [esp + ARGS*4]
-  end repeat
-  call ORIG
+  call .try
   test eax, eax
   jnz .done
   mov dword [D + 0x60], 0
-  mov ecx, [D + 0x88]
-  repeat ARGS
-  push dword [esp + ARGS*4]
-  end repeat
-  call ORIG
+.native:
+  call .try
+  test eax, eax
+  jnz .done
+  mov dword [D + 0x144], 1
+  call .try
 .done:
   mov dword [D + 0x60], 0
+  mov dword [D + 0x144], 0
   ret ARGS*4
+.try:
+  mov ecx, [D + 0x88]
+  repeat ARGS
+  push dword [esp + ARGS*4 + 4]
+  end repeat
+  call ORIG
+  ret
 ]]
 
 -- The first five bytes of both tent functions (push ebx; mov ebx, [esp+8]), replayed.
@@ -1090,20 +1092,10 @@ templates.tentOrig = [[
 ]]
 
 -- algFindAttackAngle, a tent spot the search reached: eax = its index. Takes the place of the
--- game's "never used" test (three == 0 and tribeID == 0). FOUND is the game's je after it:
--- ZF set takes the spot through that branch, wherever another module points it.
+-- game's "never used" test (three == 0 and tribeID == 0). Every spot taken has a free 3x3 (the
+-- test of the game's other tent search). FOUND is the game's je after it: ZF set takes the spot
+-- through that branch, wherever another module points it.
 templates.tentSpot = [[
-  cmp dword [D + 0x04], 0
-  jne .mine
-  cmp dword [D + 0x60], 0
-  jne .mine
-  mov ecx, eax
-  shl ecx, 5
-  cmp dword [ecx + THREE], 0
-  jne CONTINUE
-  cmp dword [ecx + TID], 0
-  jmp FOUND
-.mine:
   push eax
   push ebx
   push edx
@@ -1114,7 +1106,7 @@ templates.tentSpot = [[
   cmp dword [esi + THREE], 0
   jne .used
   test ebx, ebx
-  jz .band
+  jz .fresh
 .used:
   cmp dword [D + 0x04], 0
   je .reject
@@ -1131,17 +1123,18 @@ templates.tentSpot = [[
 .vacant:
   mov eax, [esi + TID - 0x10]
   mov edx, [esi + TID - 0x0C]
-  call FOOTPRINT
+  call SAFE
   test eax, eax
   jz .reject
+.fresh:
   mov eax, [esi + TID - 0x10]
   mov edx, [esi + TID - 0x0C]
-  call SAFE
+  call FOOTPRINT
   test eax, eax
   jz .reject
 .band:
   cmp dword [D + 0x60], 0
-  je .accept
+  je .spaced
   mov eax, [esi + TID - 0x10]
   mov edx, [esi + TID - 0x0C]
   cmp eax, 400
@@ -1155,6 +1148,14 @@ templates.tentSpot = [[
   jl .reject
   cmp eax, [D + 0x68]
   jg .reject
+.spaced:
+  cmp dword [D + 0x144], 0
+  jne .accept
+  mov eax, [esi + TID - 0x10]
+  mov edx, [esi + TID - 0x0C]
+  call SPACING
+  test eax, eax
+  jz .reject
 .accept:
   pop esi
   pop edx
@@ -1203,6 +1204,58 @@ templates.footprint = [[
   jne .no
   cmp word [BIDS + eax*2], 0
   jne .no
+  inc ecx
+  jmp .ox
+.noy:
+  inc ebx
+  jmp .oy
+.yes:
+  mov eax, 1
+  jmp .out
+.no:
+  xor eax, eax
+.out:
+  pop edi
+  pop esi
+  pop ecx
+  pop ebx
+  ret
+]]
+
+-- spacing (eax = x, edx = y): 1 when no siege tent (building types 54, 80 to 84) stands within two
+-- tiles of the tent's centre, so a free tile stays between two tents' 3x3s and no tent placed
+-- later covers the tiles another's engineers enter by.
+templates.spacing = [[
+  push ebx
+  push ecx
+  push esi
+  push edi
+  mov esi, eax
+  mov edi, edx
+  mov ebx, -2
+.oy:
+  cmp ebx, 2
+  jg .yes
+  mov ecx, -2
+.ox:
+  cmp ecx, 2
+  jg .noy
+  lea eax, [esi + ecx]
+  lea edx, [edi + ebx]
+  call TILEAT
+  test eax, eax
+  jl .next
+  movzx eax, word [BIDS + eax*2]
+  test eax, eax
+  jz .next
+  imul eax, eax, 0x32C
+  movzx eax, word [BTYPE + eax]
+  cmp eax, 54
+  je .no
+  sub eax, 80
+  cmp eax, 84 - 80
+  jbe .no
+.next:
   inc ecx
   jmp .ox
 .noy:
@@ -1297,6 +1350,21 @@ templates.tentLocation = [[
 .out:
   mov ebx, 1
   jmp RESUME
+]]
+
+-- findAppropriateLocationForSiegeTent, a tile that passed every native test (the 3x3 is free and
+-- level): esi = its tile. A site next to another siege tent goes back to the search.
+templates.tentAdmitted = [[
+  cmp dword [D + 0x144], 0
+  jne ADMITTED
+  movzx edx, word [TILEY + esi*2]
+  lea ecx, [edx + edx*2]
+  mov eax, esi
+  sub eax, [ROWS + ecx*4]
+  call SPACING
+  test eax, eax
+  jz REJECTED
+  jmp ADMITTED
 ]]
 
 ---------------------------------------------------------------------------------------
@@ -1662,14 +1730,29 @@ templates.towerFind = [[
   ret
 ]]
 
+-- UpdateSiegeTower, its order state in ax: a tower on its way (0x65 or 1) without its full crew
+-- goes to the game's crew test of an idle tower, which leaves it waiting.
+templates.towerCrew = [[
+  cmp ax, 0x65
+  je .moving
+  cmp ax, 1
+  jne NEXT
+.moving:
+  cmp word [CREW + esi], NEEDED
+  jne CREWTEST
+  jmp MOVE
+]]
+
 ---------------------------------------------------------------------------------------
 -- 4. Shields and siege towers in the AI's command round
 ---------------------------------------------------------------------------------------
 
--- The player's ([D+0x130]) shields, siege towers, ranged engines and engineers, for lua: LIST =
--- count, then that many unit indices (at most 1023). The unit array is too long for lua to walk.
--- [D+0x134] = 1 with a shield (SHIELDS on) or a siege tower (TOWERS on) to order, [D+0x138] = 1
--- with an engineer (ENGINEERS on) to send. The flags are only ever set during the walk.
+-- The player's ([D+0x130]) shields, siege towers, rams, ranged engines and engineers, for lua:
+-- LIST = count, then that many unit indices (at most 1023). The unit array is too long for lua to
+-- walk. [D+0x134] = 1 with a shield (SHIELDS on) or a siege tower (TOWERS on) to order, [D+0x138]
+-- bit 0 with an engineer (ENGINEERS on) to send, bit 1 with an unmanned tower, ram or ranged engine
+-- of the attacking army (siege byte 3, not in the siege camp, as disbandAIPlayerSiegeUnits takes
+-- them). The flags are only ever set during the walk.
 templates.collect = [[
   push ebx
   push esi
@@ -1693,19 +1776,29 @@ templates.collect = [[
   cmp eax, 58
   je .tower
   cmp eax, 39
-  je .take
+  je .ranged
   cmp eax, 40
-  je .take
+  je .ranged
   cmp eax, 41
-  je .take
+  je .ranged
   cmp eax, 77
-  je .take
+  je .ranged
+  cmp eax, 59
+  je .ranged
   cmp eax, 30
   jne .next
   or dword [D + 0x138], ENGINEERS
   jmp .take
 .tower:
   or dword [D + 0x134], TOWERS
+.ranged:
+  cmp byte [esi + 0x3FE], 3
+  jne .take
+  cmp word [esi + 0x42A], 0x15
+  je .take
+  cmp word [esi + 0x3B4], 0
+  jne .take
+  or dword [D + 0x138], 2
   jmp .take
 .order:
   or dword [D + 0x134], SHIELDS
@@ -1769,21 +1862,23 @@ templates.collectTents = [[
 
 -- aiCommandSiegeEngineTribes(player), at its end: lua gives the shields, towers and engineers
 -- their orders, then the game's epilogue. Lua runs only when there is something to order: a shield
--- or tower, or an engineer and a siege tent.
+-- or tower, or an engineer and a siege tent or an unmanned engine.
 templates.commandEnd = [[
   pushad
   mov eax, [esp + 0x48]
   mov [D + 0x130], eax
   call COLLECT
   mov dword [TLIST], 0
-  cmp dword [D + 0x138], 0
-  je .tents
+  test dword [D + 0x138], 1
+  jz .tents
   call COLLECT_TENTS
 .tents:
   cmp dword [D + 0x134], 0
   jne .lua
   cmp dword [TLIST], 0
-  je .done
+  jne .lua
+  cmp dword [D + 0x138], 3
+  jne .done
 .lua:
   call LUA
 .done:

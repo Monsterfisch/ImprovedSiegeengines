@@ -22,8 +22,8 @@ oil_spread_details: A kiöntött olaj továbbterjeszti a tüzet a környező tal
 shields_enabled: Az MI-pajzsok a saját csapataikkal maradnak
 shields_enabled_details: Az MI-pajzsok követik a szövetséges csapatokat, hogy védjék őket.
 tags.behavior: Viselkedés
-tents_engineers: A mérnökök bemehessenek a sátraikba
-tents_engineers_details: A beosztott MI-mérnökök elérik és elfoglalják az ostromsátraikat.
+tents_engineers: A mérnökök bemehessenek a sátrakba, és kezelhessék a gépeket
+tents_engineers_details: A beosztott MI-mérnökök elérik és elfoglalják az ostromsátraikat, a tétlen mérnökök pedig kezelik a hiányos legénységgel épült gépeket.
 tents_free: Felszabadult ostromsátor-helyek újrahasználata
 tents_free_details: Az MI új ostromsátrakat építhet a megtisztított, használható helyekre.
 tents_group: MI-ostromsátrak
@@ -31,6 +31,8 @@ tents_range: Távolsági ostromsátrak felállítása lőtávolon belül
 tents_range_details: Az MI úgy helyezi el a katapultok, hajítógépek és tűzballiszták sátrait, hogy a gépek lőtávolságon belülről tüzelhessenek a célpontra.
 towers_ai_passengers: Az MI távolsági csapatokat ültet ostromtornyokba
 towers_ai_passengers_details: Az MI-ostromtornyok távolsági csapatokat vehetnek a fedélzetükre.
+towers_crew: Az ostromtornyok megvárják a legénységüket
+towers_crew_details: Az ostromtorony csak teljes mérnöklegénységgel indul el, és az MI-torony csak ezután vesz fel csapatokat.
 towers_dock: Ostromtornyok dokkolása több falhoz
 towers_dock_details: Utasíts egy ostromtornyot, hogy dokkoljon egy falhoz, akár átlós falakhoz is.
 towers_group: Ostromtorony-személyzetek

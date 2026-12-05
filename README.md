@@ -54,10 +54,15 @@ tiles (a setting) short of the engine's range, so it can hit things further insi
 **Engineers always get into their tent.** When a tent's entrance is blocked it moves to a free
 side, and engineers that gave up on a tent - or got stuck on the way - are sent again, with idle
 engineers nearby filling in. A tent walled in completely gets its engineers as soon as a way
-opens.
+opens. A catapult, trebuchet, fire ballista, siege tower or ram its tent finished short of crew gets
+the idle attack engineers nearest to it, late arrivals included, once they make up its crew.
 
 **Siege towers dock at more walls.** Where the game finds no docking spot, a tower docks with its
 corner against a diagonal wall, or at the same wall up to three tiles along.
+
+**Siege towers wait for their crew.** In the unmodified game a tower without its full engineer crew
+still moves when it is ordered to. With this bug fix it waits for its engineers, whoever gave the
+order, and an AI tower takes passengers only once its crew is complete.
 
 **AI siege towers find their own wall.** An idle AI tower goes to the nearest enemy wall it can
 dock at (within 100 tiles). When there is none, or the way there gets it nowhere, it walks with

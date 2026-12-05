@@ -22,8 +22,8 @@ oil_spread_details: Dökülen yağ ateşi yakındaki zemine yayar.
 shields_enabled: Yapay zekâ kalkanları kendi birlikleriyle kalır
 shields_enabled_details: Yapay zekâ kalkanları dost birlikleri korumak için onları izler.
 tags.behavior: Davranış
-tents_engineers: Mühendislerin çadırlarına girmesini sağla
-tents_engineers_details: Atanan yapay zekâ mühendisleri kuşatma çadırlarına ulaşıp girebilir.
+tents_engineers: Mühendislerin çadırlara girip araçları kullanmasını sağla
+tents_engineers_details: Atanan yapay zekâ mühendisleri kuşatma çadırlarına ulaşıp girer; boştaki mühendisler eksik mürettebatla kurulan araçları kullanır.
 tents_free: Boşalan kuşatma çadırı yerlerini yeniden kullan
 tents_free_details: Yapay zekâ temizlediği uygun yerlere yeni kuşatma çadırları kurabilir.
 tents_group: Yapay zekâ kuşatma çadırları
@@ -31,6 +31,8 @@ tents_range: Menzilli kuşatma çadırlarını atış menziline kur
 tents_range_details: Yapay zekâ mancınık, trebuşe ve ateş balistası çadırlarını, araçların hedefi vurabileceği mesafeye kurar.
 towers_ai_passengers: Yapay zekâ kuşatma kulelerine menzilli birlik bindirir
 towers_ai_passengers_details: Yapay zekâ kuşatma kuleleri menzilli birlikleri taşıyabilir.
+towers_crew: Kuşatma kuleleri mürettebatını bekler
+towers_crew_details: Kuşatma kulesi yalnızca tam mühendis mürettebatıyla ilerler; yapay zekâ kulesi ancak o zaman birlik bindirir.
 towers_dock: Kuşatma kulelerini daha fazla sura yanaştır
 towers_dock_details: Bir kuşatma kulesine çapraz surlar dâhil bir sura yanaşma emri verin.
 towers_group: Kuşatma kulesi mürettebatları

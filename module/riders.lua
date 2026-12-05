@@ -12,7 +12,8 @@
   click - they walk over and climb on as they reach it. Select the tower and point at it (the
   "leave the engine" arrows): the first click puts the passengers down around it, the next one
   the engineers, as in the unmodified game. Passengers cannot be selected.
-  AI: every few moments an AI tower takes on its own ranged troops standing within 3 tiles.
+  AI: every few moments an AI tower takes on its own ranged troops standing within 3 tiles; with
+  the crew option on, only once its engineer crew is complete.
 
   Both orders go through the game's own troop orders (instructions 0x10 and 0x11), so they are
   network commands like any other.
@@ -745,8 +746,9 @@ T.pin = [[
 ]]
 
 -- AIBOARD(tower): an AI tower takes on its own ranged troops standing close by (on the ground,
--- not yet riding), until its 9 places are full. The targeted build uses the same
--- seat assignment for one eligible infantry unit, without the proximity filter.
+-- not yet riding), until its 9 places are full; with CREWNEEDED only once its crew is complete.
+-- The targeted build uses the same seat assignment for one eligible infantry unit, without the
+-- proximity filter.
 T.aiBoard = [[
   push ebx
   push esi
@@ -760,6 +762,10 @@ T.aiBoard = [[
   jne .done
   cmp word [UNITS + 0x2C0 + ebp], 9
   je .done
+if CREWNEEDED
+  cmp word [UNITS + 0x3B4 + ebp], CREWNEEDED
+  jne .done
+end if
   push edi
   call TAKEN
   add esp, 4
@@ -1411,7 +1417,7 @@ function riders.enable(env)
     BIDS = G.buildingIds, BTYPE = G.buildingType, GATEFIRST = GATEHOUSES[1], GATELAST = GATEHOUSES[2], TOWER = TOWER, HEIGHT = HEIGHT,
     BOARDREACH = BOARD_REACH, STOPREACH = STOP_REACH, AIREACH = AI_REACH,
     BOARDABLE = boardable, AIRANGED = ranged, SLOTS = slots, ORIGS = originals,
-    TILEAT = G.tileAt, PSTRIDE = env.playerStride, AITYPE = env.aiType,
+    TILEAT = G.tileAt, PSTRIDE = env.playerStride, AITYPE = env.aiType, CREWNEEDED = env.crewNeeded,
     CURPLAYER = operand(move, env.aob.localPlayer, "the local player"),
     GETMEMBER = callTarget(man + INSTR.MAN_MEMBER, "the troop's units"),
     SETDEST = callTarget(man + INSTR.MAN_DESTINATION, "setDestinationForUnit"),

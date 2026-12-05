@@ -1,7 +1,7 @@
 name: improved-siegeengines
 display-name: Improved Siegeengines
 type: module
-version: 1.0.36
+version: 1.0.38
 author: Monsterfish & Krarilotus
 dependencies:
   framework: '>=3.0.8'

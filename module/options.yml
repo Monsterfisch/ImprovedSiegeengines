@@ -121,6 +121,17 @@ options:
   category:
   - '{{bugfixes}}'
   - '{{cat_siege_digging}}'
+- url: improved-siegeengines.towers.crew
+  name: improved-siegeengines-towers-crew
+  text: '{{towers_crew_details}}'
+  display: UCP2Switch
+  contents:
+    type: boolean
+    value: false
+  header: '{{towers_crew}}'
+  category:
+  - '{{bugfixes}}'
+  - '{{cat_siege_crews}}'
 - display: GroupBox
   hasHeader: true
   header: '{{towers_group}}'

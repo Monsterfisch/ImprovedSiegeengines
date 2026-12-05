@@ -22,8 +22,8 @@ oil_spread_details: El aceite vertido propaga el fuego por el terreno cercano.
 shields_enabled: Los escudos de la IA permanecen con sus tropas
 shields_enabled_details: Los escudos de la IA siguen a las tropas aliadas para protegerlas.
 tags.behavior: Comportamiento
-tents_engineers: Permitir que los ingenieros entren en sus tiendas
-tents_engineers_details: Los ingenieros asignados de la IA pueden llegar y entrar en sus tiendas de asedio.
+tents_engineers: Permitir que los ingenieros entren en las tiendas y tripulen máquinas
+tents_engineers_details: Los ingenieros asignados de la IA llegan y entran en sus tiendas de asedio, y los ingenieros inactivos tripulan máquinas construidas sin tripulación completa.
 tents_free: Reutilizar emplazamientos despejados de tiendas de asedio
 tents_free_details: La IA puede construir nuevas tiendas de asedio en emplazamientos utilizables que haya despejado.
 tents_group: Tiendas de asedio de la IA
@@ -31,6 +31,8 @@ tents_range: Ubicar tiendas de asedio a distancia dentro del alcance
 tents_range_details: La IA coloca las tiendas de catapultas, trabuquetes y balistas de fuego donde las máquinas puedan alcanzar el objetivo.
 towers_ai_passengers: La IA embarca tropas a distancia en torres de asedio
 towers_ai_passengers_details: Las torres de asedio de la IA pueden llevar tropas a distancia a bordo.
+towers_crew: Las torres de asedio esperan a su tripulación
+towers_crew_details: Una torre de asedio solo avanza con su tripulación completa de ingenieros, y solo entonces una torre de la IA lleva tropas a bordo.
 towers_dock: Acoplar torres de asedio en más murallas
 towers_dock_details: Ordena a una torre de asedio acoplarse a una muralla, incluidas las diagonales.
 towers_group: Tripulaciones de torres de asedio

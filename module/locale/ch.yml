@@ -22,8 +22,8 @@ oil_spread_details: 倒出的滚油会将火焰蔓延到周围地面。
 shields_enabled: AI 移动盾牌随己方部队行动
 shields_enabled_details: AI 移动盾牌会跟随友军并提供掩护。
 tags.behavior: 行为
-tents_engineers: 让工程师进入各自的攻城帐篷
-tents_engineers_details: 指派的 AI 工程师能够顺利到达并进入攻城帐篷。
+tents_engineers: 让工程师进入帐篷并操作器械
+tents_engineers_details: 指派的 AI 工程师会到达并进入攻城帐篷，空闲工程师会操作建成时人手不足的器械。
 tents_free: 复用已清空的攻城帐篷点位
 tents_free_details: AI 可在已清理出的可用点位上建造新的攻城帐篷。
 tents_group: AI 攻城帐篷
@@ -31,6 +31,8 @@ tents_range: 将远程攻城帐篷建在射程内
 tents_range_details: AI 会把投石车、重型投石机和火焰弩炮的帐篷建在这些器械能打到目标的位置。
 towers_ai_passengers: AI 将远程部队装入攻城塔
 towers_ai_passengers_details: AI 攻城塔可以让远程部队登乘。
+towers_crew: 攻城塔等待乘员到齐
+towers_crew_details: 攻城塔只有在工程师乘员到齐后才会移动，AI 攻城塔也只在此后让部队登乘。
 towers_dock: 让攻城塔能停靠更多城墙
 towers_dock_details: 命令攻城塔停靠城墙，包括斜向城墙。
 towers_group: 攻城塔乘员

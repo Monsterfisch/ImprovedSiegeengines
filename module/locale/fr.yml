@@ -22,8 +22,8 @@ oil_spread_details: L’huile versée propage le feu au terrain voisin.
 shields_enabled: Les boucliers IA restent avec leurs troupes
 shields_enabled_details: Les boucliers IA suivent les troupes alliées pour les protéger.
 tags.behavior: Comportement
-tents_engineers: Laisser les ingénieurs entrer dans leurs tentes
-tents_engineers_details: Les ingénieurs IA affectés peuvent atteindre et entrer dans leurs tentes de siège.
+tents_engineers: Laisser les ingénieurs entrer dans les tentes et manœuvrer les engins
+tents_engineers_details: Les ingénieurs IA affectés atteignent leurs tentes de siège et y entrent, et les ingénieurs inactifs manœuvrent les engins construits sans équipage complet.
 tents_free: Réutiliser les emplacements libres de tentes de siège
 tents_free_details: L’IA peut bâtir de nouvelles tentes de siège sur les emplacements libérés.
 tents_group: Tentes de siège IA
@@ -31,6 +31,8 @@ tents_range: Placer les tentes de siège à distance à portée de tir
 tents_range_details: L’IA place les tentes des catapultes, trébuchets et balistes incendiaires à une distance qui permet à ces engins d’atteindre leur cible.
 towers_ai_passengers: L’IA embarque des unités à distance dans ses tours de siège
 towers_ai_passengers_details: Les tours de siège IA peuvent embarquer des unités à distance.
+towers_crew: Les tours de siège attendent leur équipage
+towers_crew_details: Une tour de siège n’avance qu’avec tous ses ingénieurs, et une tour IA n’embarque des unités qu’à partir de là.
 towers_dock: Accoster les tours de siège sur plus de murs
 towers_dock_details: Ordonnez à une tour de siège d’accoster un mur, y compris les murs en diagonale.
 towers_group: Équipages de tours de siège
