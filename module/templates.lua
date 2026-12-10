@@ -25,6 +25,10 @@
     tower search
       0x100 unit  0x104/0x108 x/y  0x10C target player  0x110 radius  0x114 tests
       0x118 owner  0x11C team  0x120 wall  0xFC dock found
+    player engines (stances)
+      0x18 the engine (UnitsState relative) the stance code asks a building search for, at tick 0x1C
+      0x13C the engine that found nothing (move up toward its group's target)
+      0x150 moving up on
     lua
       0x130 player  0x134 shields or towers to order  0x138 engineers to send
     diagnostics
@@ -185,6 +189,28 @@ templates.catapultHook = [[
   jne .vanilla
 .go:
   pushad
+  cmp esi, [D + 0x18]
+  jne .logic
+  mov eax, [TICKS]
+  cmp eax, [D + 0x1C]
+  jne .logic
+  mov dword [D + 0x18], 0
+  mov dword [D + 0x58], 0
+  mov [D + 0x28], ebp
+  mov eax, [RANGE + ecx*4 + 37*4]
+  sub eax, 2
+  jle .none
+  mov [D + 0x30], eax
+  movsx eax, word [esi + 0x6D8]
+  mov [D + 0x20], eax
+  movsx eax, word [esi + 0x6DA]
+  mov [D + 0x24], eax
+  mov dword [D + 0x2C], 0
+  call SEARCH
+  test eax, eax
+  jz .none
+  jmp .found
+.logic:
   imul eax, ebp, PSTRIDE
   mov eax, [PLAYERS + eax + AITYPE]
   cmp byte [LOGIC + eax], 0
@@ -2450,6 +2476,101 @@ templates.oilFire = [[
 -- every SEEDGAP tiles beyond that as the oil gets there, and spreads the game's way too. Narrow ground carries the oil far, open ground keeps it a pool.
 -- With building damage on, a flammable building it touches loses a third of its health at most,
 -- less the further from the landing tile the oil that reaches it is.
+-- oilImpact(owner, mx, my, height, strength), cdecl, in place of the fire an engineer's pour starts
+-- where it lands (entity 8, spawned only by UpdateEngineer's pour): every unit on the ground of that tile and the eight round it - not the pouring
+-- player's own - loses PCT % of its full health at once (killed through the game's dying fields
+-- when nothing is left), then the oil burns as before (SPREAD).
+templates.oilImpact = [[
+  push ebx
+  push esi
+  push edi
+  push ebp
+  mov eax, [esp + 0x18]
+  sar eax, 3
+  mov [OIL + 0xA0], eax
+  mov eax, [esp + 0x1C]
+  sar eax, 3
+  mov [OIL + 0xA4], eax
+  mov dword [OIL + 0xA8], -1
+.row:
+  mov dword [OIL + 0xAC], -1
+.col:
+  mov eax, [OIL + 0xA0]
+  add eax, [OIL + 0xAC]
+  mov edx, [OIL + 0xA4]
+  add edx, [OIL + 0xA8]
+  call TILEAT
+  test eax, eax
+  jl .nextTile
+  movzx esi, word [UNITMAP + eax*2]
+  mov ebp, 64
+.unit:
+  test esi, esi
+  jz .nextTile
+  cmp esi, MAXUNITS
+  jae .nextTile
+  dec ebp
+  jz .nextTile
+  imul edi, esi, 0x490
+  movzx esi, word [UNITS + 0x2A2 + edi]
+  cmp word [UNITS + 0x8C + edi], 2
+  jne .unit
+  cmp word [UNITS + 0x2A0 + edi], 0
+  jne .unit
+  cmp word [UNITS + 0xBC + edi], 0x10
+  jg .unit
+  mov ax, [UNITS + 0x96 + edi]
+  cmp ax, [esp + 0x14]
+  je .unit
+  mov ecx, [UNITS + 0x3CC + edi]
+  test ecx, ecx
+  jle .unit
+  mov eax, ecx
+  imul eax, eax, PCT
+  cdq
+  mov ecx, 100
+  idiv ecx
+  test eax, eax
+  jg .hurt
+  mov eax, 1
+.hurt:
+  sub [UNITS + 0x3C8 + edi], eax
+  jg .wounded
+  mov dword [UNITS + 0x3C8 + edi], 0
+  mov word [UNITS + 0x2A0 + edi], 1
+  mov dword [UNITS + 0x2B0 + edi], 0
+  mov word [UNITS + 0x2C0 + edi], 0x73
+  mov word [UNITS + 0xF6 + edi], 1
+  mov ax, [esp + 0x14]
+  mov [UNITS + 0x400 + edi], ax
+  mov word [UNITS + 0x2D4 + edi], 0
+  mov word [UNITS + 0x38 + edi], 0
+  jmp .unit
+.wounded:
+  mov eax, [UNITS + 0x3C8 + edi]
+  imul eax, eax, 100
+  cdq
+  idiv dword [UNITS + 0x3CC + edi]
+  mov [UNITS + 0x2D4 + edi], ax
+  cdq
+  mov ecx, 10
+  idiv ecx
+  mov [UNITS + 0x38 + edi], ax
+  jmp .unit
+.nextTile:
+  inc dword [OIL + 0xAC]
+  cmp dword [OIL + 0xAC], 1
+  jle .col
+  inc dword [OIL + 0xA8]
+  cmp dword [OIL + 0xA8], 1
+  jle .row
+  pop ebp
+  pop edi
+  pop esi
+  pop ebx
+  jmp SPREAD
+]]
+
 templates.oilSpread = [[
   cmp dword [OIL + 0x04], 0
   je FIRE
@@ -2911,6 +3032,86 @@ templates.oilGame = [[
   push esi
   mov esi, ecx
   jmp RESUME
+]]
+
+---------------------------------------------------------------------------------------
+-- Player catapults and trebuchets by stance (their idle code, where it would look for a unit
+-- target; esi = unit * 0x490, ebx = unit). A pending order (5 / 0x16) keeps the game's code.
+-- Stand ground: nothing. Defensive: buildings. Aggressive: units, then buildings.
+-- Buildings come from the AI's building search (its hook runs this module's search for an
+-- engine marked in D + 0x18 this tick). Nothing found: lua may move it up toward its group.
+---------------------------------------------------------------------------------------
+templates.humanSiege = [[
+  mov al, [esi + PENDING]
+  cmp al, 5
+  je .back
+  cmp al, 0x16
+  je .back
+  movsx eax, word [esi + UTRIBE]
+  test eax, eax
+  jle .back
+  imul eax, eax, TSTRIDE
+  movzx eax, word [TRIBES + STANCE + eax]
+  cmp eax, 1
+  jb .none
+  ja .units
+.buildings:
+  lea eax, [esi + US]
+  mov [D + 0x18], eax
+  mov eax, [TICKS]
+  mov [D + 0x1C], eax
+  push ebx
+  mov ecx, US
+  call HARASS
+  mov dword [D + 0x18], 0
+  test eax, eax
+  jz .moveUp
+  mov eax, AIFOUND
+  jmp eax
+.units:
+  push ebx
+  mov ecx, US
+  call ACQ
+  test eax, eax
+  jz .buildings
+  mov eax, FOUND
+  jmp eax
+.moveUp:
+  cmp dword [D + 0x150], 0
+  je .none
+  pushad
+  mov [D + 0x13C], ebx
+  call LUA
+  popad
+.none:
+  mov eax, NOTARGET
+  jmp eax
+.back:
+  mov al, [esi + PENDING]
+  mov ecx, BACK
+  jmp ecx
+]]
+
+-- Player fire ballistas on aggressive without an order (5 / 9) take the AI's branch: units
+-- close by, else a building. Otherwise the game's own code (the replaced compare).
+templates.humanBallista = [[
+  movsx eax, word [esi + UTRIBE]
+  test eax, eax
+  jle .orig
+  imul eax, eax, TSTRIDE
+  cmp word [TRIBES + STANCE + eax], 2
+  jne .orig
+  movzx eax, word [esi + TARGETING]
+  cmp eax, 5
+  je .orig
+  cmp eax, 9
+  je .orig
+  mov eax, AIBRANCH
+  jmp eax
+.orig:
+  ORIGINAL
+  push BACK
+  ret
 ]]
 
 return templates

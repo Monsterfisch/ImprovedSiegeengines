@@ -50,3 +50,13 @@ cat_siege_crews: 攻城人员与器械
 cat_siege_digging: 攻城器械与挖掘
 cat_siege_sapping: 攻城与挖掘
 cat_siege_targeting: 攻城与目标
+towers_fall_damage: Damage when a carrying tower is destroyed (% of health)
+towers_fall_damage_tooltip: Troops riding a siege tower that is destroyed fall off and lose this share of their full health instead of dying. 100 kills them all.
+towers_health_bar_drop: Siege tower health bar lower (% of the tower)
+towers_health_bar_drop_tooltip: Draws a siege tower's health bar this far down the tower, below the troops on its top, so they do not hide it. 0 keeps it on top.
+oil_impact: Oil engineer pour damage (% of health)
+oil_impact_tooltip: When an engineer pours his pot of oil, enemy troops on the tile it lands on and the eight tiles around it lose this share of their full health at once. 0 switches it off.
+catapults_stances: '攻城器械遵循其姿态'
+catapults_stances_details: '你的投石车和配重投石机只会按姿态自行选择目标：坚守原地 - 不选，防御 - 建筑，进攻 - 部队和建筑。火焰弩车在进攻姿态下也会自行射击建筑。没有石头就不会射击。'
+catapults_move_up: '攻城器械向本组目标推进'
+catapults_move_up_details: '当一组中的某台投石车或配重投石机射击其他器械够不到的目标时，其他器械会前进直到能够射到（仅限防御和进攻姿态）。'

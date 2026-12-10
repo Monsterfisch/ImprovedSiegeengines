@@ -50,3 +50,13 @@ cat_siege_crews: Siege crews and equipment
 cat_siege_digging: Siege equipment and digging
 cat_siege_sapping: Siege and sapping
 cat_siege_targeting: Siege and targeting
+towers_fall_damage: Damage when a carrying tower is destroyed (% of health)
+towers_fall_damage_tooltip: Troops riding a siege tower that is destroyed fall off and lose this share of their full health instead of dying. 100 kills them all.
+towers_health_bar_drop: Siege tower health bar lower (% of the tower)
+towers_health_bar_drop_tooltip: Draws a siege tower's health bar this far down the tower, below the troops on its top, so they do not hide it. 0 keeps it on top.
+oil_impact: Oil engineer pour damage (% of health)
+oil_impact_tooltip: When an engineer pours his pot of oil, enemy troops on the tile it lands on and the eight tiles around it lose this share of their full health at once. 0 switches it off.
+catapults_stances: 'Siege engines follow their stance'
+catapults_stances_details: 'Your catapults and trebuchets only pick targets by themselves as their stance allows: stand ground - none, defensive - buildings, aggressive - troops and buildings. Fire ballistas on aggressive also shoot buildings by themselves. They need stones to shoot.'
+catapults_move_up: 'Siege engines move up to their group''s target'
+catapults_move_up_details: 'When one catapult or trebuchet of a group shoots at something the others cannot reach, the others move up until they can (defensive and aggressive only).'

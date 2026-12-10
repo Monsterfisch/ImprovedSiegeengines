@@ -58,11 +58,12 @@ local MODULE_NAME = "improved-siegeengines"
 
 local DEFAULTS = {
   catapults = { enabled = false, on_the_way = false, other_enemies = false, scatter = 100,
-    drop_destroyed = false },
+    drop_destroyed = false, stances = true, move_up = true },
   tents = { free = false, range = false, variation = 10, engineers = false, defensive_crews = false },
-  towers = { dock = false, orders = false, crew = false, pits = true, pit_damage = 10, passengers = false, ai_passengers = false, passenger_lift = 4, passenger_slow = false },
+  towers = { dock = false, orders = false, crew = false, pits = true, pit_damage = 10, passengers = false, ai_passengers = false, passenger_lift = 4, passenger_slow = false,
+    fall_damage = 50, health_bar_drop = 38 },
   shields = { enabled = false },
-  oil = { aim = false, spread = false, amount = 41, damage = false },
+  oil = { aim = false, spread = false, amount = 41, damage = false, impact = 50 },
   diagnostics = { log = false },
 }
 
@@ -1265,8 +1266,14 @@ function bind.readRanges()
   hooks.registerHookCallback("afterInit", function()
     local rebalancer = modules.rebalancer
     local applied = rebalancer and rebalancer.getUnitRanges and rebalancer:getUnitRanges()
+    -- Custom Projectiles fires only within the range its projectile file sets, so keep within it
+    local projectiles = modules["custom-projectiles"]
+    local capped = projectiles and projectiles.getUnitRanges and projectiles:getUnitRanges() or {}
     for kind, projectile in pairs(PROJECTILE) do
-      wr32(G.range + kind * 4, applied and applied[kind] or rd32(ranges + projectile * 4))
+      local reach = applied and applied[kind] or rd32(ranges + projectile * 4)
+      local cap = tonumber(capped[kind])
+      if cap and cap > 0 and cap < reach then reach = cap end
+      wr32(G.range + kind * 4, reach)
     end
     for kind in pairs(RANGED_TROOPS) do wr32(G.threatReach + kind * 4, rd32(G.range + kind * 4)) end
     for _, kind in ipairs(MELEE_THREATS) do wr32(G.threatReach + kind * 4, MELEE_REACH) end
@@ -1357,6 +1364,168 @@ local function enableCatapults()
   }))
   patch(harass + HARASS_HOOK[1], jumpCode(harass + HARASS_HOOK[1], hook, HARASS_HOOK_SIZE),
     HARASS_HOOK_SIZE)
+end
+
+-- Player siege engines by their troop's stance (see templates.humanSiege). The stance is the
+-- word the game's stance setter writes into the troop (found through that setter).
+bind.STANCE_SETTER = "8B 44 24 04 66 8B 54 24 08 69 C0 ? ? ? ? 66 89 94 08 ? ? ? ? C7 05"
+bind.HUMAN_SIEGE = "8A 86 ? ? ? ? 3C 05 74 04 3C 16 75 ? 66 0F BE"   -- catapult, trebuchet
+bind.HUMAN_BALLISTA = "66 81 BE ? ? ? ? ? ? 7E ? 0F B7 86 ? ? ? ? 66 3D 05 00 74 ? 66 3D 09 00"
+bind.PENDING_ORDER = 0x3C5
+
+-- The engines of each troop that are shooting, rebuilt at most every 10 ticks: troop -> list
+-- of { x, y } target tiles.
+bind.shooting, bind.shootingTick = {}, -1000
+
+-- An idle player catapult or trebuchet that found nothing: if another engine of its troop is
+-- shooting at something out of its reach, walk up until it is in reach.
+function bind.moveUp()
+  local unit = rd32(G.data + 0x13C)
+  if unit <= 0 or unit >= G.maxUnits then return end
+  local a = unitAt(unit)
+  local tribe = s16(a + U.TRIBE)
+  if tribe <= 0 then return end
+  local now = rd32(G.ticks)
+  if now - bind.shootingTick >= 10 or now < bind.shootingTick then
+    bind.shooting, bind.shootingTick = {}, now
+    for other = 1, G.maxUnits - 1 do
+      local b = unitAt(other)
+      local kind = u16(b + U.TYPE)
+      if (kind == UT.CATAPULT or kind == UT.TREBUCHET) and u16(b + U.STATE) == 2 then
+        local state = u16(b + U.ORDER_STATE)
+        local tx, ty = s16(b + 0xBE) // 8, s16(b + 0xC0) // 8
+        if (state == 2 or state == 8) and tx > 0 and ty > 0 then
+          local troop = s16(b + U.TRIBE)
+          local list = bind.shooting[troop] or {}
+          list[#list + 1] = { tx, ty }
+          bind.shooting[troop] = list
+        end
+      end
+    end
+  end
+  local targets = bind.shooting[tribe]
+  if not targets then return end
+  local reach = rd32(G.range + u16(a + U.TYPE) * 4) - 2
+  if reach <= 2 then return end
+  local x, y = s16(a + U.X), s16(a + U.Y)
+  local best, bx, by
+  for _, t in ipairs(targets) do
+    local d = (t[1] - x) ^ 2 + (t[2] - y) ^ 2
+    if not best or d < best then best, bx, by = d, t[1], t[2] end
+  end
+  local distance = math.sqrt(best)
+  if distance <= reach then return end
+  local keep = (reach - 1) / distance
+  local dx = math.floor(bx + (x - bx) * keep + 0.5)
+  local dy = math.floor(by + (y - by) * keep + 0.5)
+  if dx < 0 or dy < 0 or dx >= 400 or dy >= 400 then return end
+  if F.setDestination(G.unitsState, unit, dx, dy, 0) ~= 0 then wr16(a + U.ORDER_STATE, 1) end
+end
+
+function bind.enableStances(moveUp)
+  bind.readUnits()
+  bind.readTroops()
+  bind.readTick()
+  bind.readRanges()
+  bind.readData()
+  bind.readDestination()
+  local setter = scan(bind.STANCE_SETTER, "the troop stance")
+  if rd32(setter + 11) ~= G.tribeStride then error("the troop layout could not be verified", 0) end
+  local stance = rd32(setter + 19)
+  local harass = scan(AOB_HARASS, "the siege engines' target choice")
+  local base = {
+    UTRIBE = G.units + U.TRIBE, STANCE = stance, D = G.data, TICKS = G.ticks, US = G.unitsState,
+    TRIBES = G.tribes, TSTRIDE = G.tribeStride,
+  }
+  local function with(extra)
+    local v = {}
+    for k, x in pairs(base) do v[k] = x end
+    for k, x in pairs(extra) do v[k] = x end
+    return v
+  end
+  -- both player branches first, so nothing is written unless both check out
+  local sites, at = {}, 0
+  for _ = 1, 2 do
+    local ok, found = pcall(core.scanForAOB, bind.HUMAN_SIEGE, at == 0 and 0x400000 or at + 1, 0x700000)
+    if not ok or not found then error("the catapult and trebuchet idle code: not found", 0) end
+    at = found
+    if rd32(at + 2) ~= G.units + bind.PENDING_ORDER then error("the unit layout could not be verified", 0) end
+    -- the AI branch right before: jne <this site> / push ebx / mov ecx, US / call harass / test / je
+    local ai
+    for back = 0x30, 0x60 do
+      local j = at - back
+      if byte(j) == 0x75 and j + 2 + byte(j + 1) == at then ai = j + 2 break end
+    end
+    if not ai then error("the catapult and trebuchet AI branch: not found", 0) end
+    expectBytes(ai, { 0x53, 0xB9 }, "the siege engines' AI branch")
+    if rd32(ai + 2) ~= G.unitsState or callTarget(ai + 6, "the siege engines' AI branch") ~= harass then
+      error("the siege engines' AI branch is not the code this module knows", 0)
+    end
+    expectBytes(ai + 11, { 0x85, 0xC0, 0x0F, 0x84 }, "the siege engines' AI branch")
+    local push = at + 0xE + byte(at + 0xD)
+    expectBytes(push, { 0x53, 0xB9 }, "the siege engines' unit search")
+    local acquire = callTarget(push + 6, "the siege engines' unit search")
+    local test = push + 11
+    expectBytes(test, { 0x85, 0xC0 }, "the siege engines' unit search")
+    local found, none
+    if byte(test + 2) == 0x74 then
+      found, none = test + 4, test + 4 + byte(test + 3)
+    else
+      expectBytes(test + 2, { 0x0F, 0x84 }, "the siege engines' unit search")
+      found, none = test + 8, (test + 8 + rd32(test + 4)) & 0xFFFFFFFF
+    end
+    sites[#sites + 1] = { at = at, values = with({
+      PENDING = G.units + bind.PENDING_ORDER, BACK = at + 6, HARASS = harass, ACQ = acquire,
+      FOUND = found, NOTARGET = none, AIFOUND = ai + 0x13,
+      LUA = luaFunction("moving siege engines up to their troop's target", bind.moveUp),
+    }) }
+  end
+  for _, site in ipairs(sites) do
+    local stub = assemble(templates.humanSiege, site.values)
+    patch(site.at, jumpCode(site.at, stub, 6), 6)
+  end
+  -- fire ballistas on aggressive: on their own, so a problem there leaves the catapults working
+  -- (Rebalancer rewrites the compare's distance, so the instruction is copied as it is)
+  local ok, problem = pcall(function()
+    -- the same compare is in other units' code: the fire ballista's is the one 0xD7 bytes after a
+    -- jne to it whose fall-through is `mov word [esi + targetingType], 3`
+    local ballista, jne
+    local from = 0x400000
+    while not ballista do
+      local found, at = pcall(core.scanForAOB, bind.HUMAN_BALLISTA, from, 0x700000)
+      if not found or not at then error("the fire ballista's idle code: not found", 0) end
+      local j = at - 0xD7
+      if byte(j) == 0x0F and byte(j + 1) == 0x85 and (j + 6 + rd32(j + 2)) & 0xFFFFFFFF == at
+        and byte(j + 6) == 0x66 and byte(j + 7) == 0xC7 and byte(j + 8) == 0x86
+        and rd32(j + 9) == G.units + U.TARGETING and u16(j + 13) == 3 then
+        ballista, jne = at, j
+      end
+      from = at + 1
+    end
+    if rd32(ballista + 3) ~= G.units + U.CLOSEST_ENEMY or rd32(ballista + 14) ~= G.units + U.TARGETING then
+      error("the unit layout could not be verified", 0)
+    end
+    local original = {}
+    for k = 0, 8 do original[#original + 1] = string.format("0x%02X", byte(ballista + k)) end
+    local stub = assemble(templates.humanBallista:gsub("ORIGINAL", "db " .. table.concat(original, ",")),
+      with({ AIBRANCH = jne + 6, BACK = ballista + 9, TARGETING = G.units + U.TARGETING }))
+    patch(ballista, jumpCode(ballista, stub, 9), 9)
+    -- the AI's "enemy near enough to look" distance equals the player's (Rebalancer sets the
+    -- player's from fbal_range but the AI's from towerbal_range), so both search alike
+    local aiGate = jne + 6 + FB.FB_GATE
+    expectBytes(aiGate - 7, FB.FB_ENEMY[2], "the AI fire ballista's enemy distance")
+    if rd32(aiGate - 4) ~= G.units + U.CLOSEST_ENEMY then
+      error("the AI fire ballista's enemy distance is not the code this module knows", 0)
+    end
+    local playerGate = u16(ballista + 7)
+    if u16(aiGate) ~= playerGate then
+      patch(aiGate, { playerGate & 0xFF, (playerGate >> 8) & 0xFF }, 2)
+    end
+  end)
+  if not ok then
+    log(WARNING, MODULE_NAME .. ": fire ballistas on aggressive keep the game's targeting: " .. tostring(problem))
+  end
+  wr32(G.data + 0x150, moveUp and 1 or 0)
 end
 
 local function enableStandingTargets()
@@ -1619,6 +1788,7 @@ local function enableOil()
   bind.readBuildings()
   bind.readUnits()
   bind.readTileAt()
+  if O.oilImpact > 0 then bind.readTroops() end
   local engineer = scan(AOB_UPDATE_ENGINEER, "the engineer update")
   local pour = engineer + OILAT.ENGINEER_POUR[1]
   local deposit = operand(engineer, OILAT.ENGINEER_POUR, "the engineers' oil pots")
@@ -1698,6 +1868,11 @@ local function enableOil()
   patch(pour, jumpCode(pour, throw, OILAT.ENGINEER_POUR_SIZE), OILAT.ENGINEER_POUR_SIZE)
   patch(auto + OILAT.AUTO_OIL_TAKE[1], jumpCode(auto + OILAT.AUTO_OIL_TAKE[1], take, OILAT.AUTO_OIL_TAKE_SIZE),
     OILAT.AUTO_OIL_TAKE_SIZE)
+  -- the units where the pot breaks are burnt for oil.impact % of their health first
+  if O.oilImpact > 0 then
+    v.SPREAD, v.PCT = spread, O.oilImpact
+    spread = assemble(templates.oilImpact, v)
+  end
   patch(pot + OILAT.OIL_POT_FIRE, { 0xE8, core.itob(core.getRelativeAddress(pot + OILAT.OIL_POT_FIRE, spread, -5)) }, 5)
 end
 
@@ -1899,6 +2074,8 @@ return {
     O.onTheWay = O.catapults and setting(config, "catapults", "on_the_way")
     O.otherEnemies = O.catapults and setting(config, "catapults", "other_enemies")
     O.standing = setting(config, "catapults", "drop_destroyed")
+    O.stances = setting(config, "catapults", "stances")
+    O.moveUp = O.stances and setting(config, "catapults", "move_up")
     O.scatter = number(config, "catapults", "scatter", 0, 100)
     O.freeSpots = setting(config, "tents", "free")
     O.tentRange = setting(config, "tents", "range")
@@ -1918,8 +2095,10 @@ return {
     O.oilSpread = setting(config, "oil", "spread")
     O.oilAmount = number(config, "oil", "amount", 5, 200)
     O.oilDamage = setting(config, "oil", "damage")
+    O.oilImpact = number(config, "oil", "impact", 0, 100)
     local siege = O.catapults or O.freeSpots or O.tentRange or O.dock or O.towerCrew or O.towerOrders or O.shields
       or O.pits or O.engineers or O.standing or O.scatter < 100 or O.oilAim or O.oilSpread
+      or O.oilImpact > 0 or O.stances
     if not (siege or O.passengers or O.aiPassengers) then
       return
     end
@@ -1930,6 +2109,8 @@ return {
       function() state.ballistas = enableWalking() end)
     state.scatter = O.scatter < 100 and try("catapult and trebuchet scatter", enableScatter)
     state.standing = O.standing and try("siege engines dropping destroyed targets", enableStandingTargets)
+    state.stances = O.stances and try("player siege engines following their stance",
+      function() bind.enableStances(O.moveUp) end)
     state.tents = (O.freeSpots or O.tentRange) and try("siege tent placement", enableTents)
     state.dock = O.dock and try("siege tower docking", enableDocking)
     state.pits = O.pits and try("killing pits under docking siege towers",
@@ -1951,7 +2132,7 @@ return {
         CREWTEST = crew, MOVE = move, NEXT = dispatch + size })
       patch(dispatch, jumpCode(dispatch, gate, size), size)
     end)
-    state.oil = (O.oilAim or O.oilSpread) and try("Oil engineer customization", enableOil)
+    state.oil = (O.oilAim or O.oilSpread or O.oilImpact > 0) and try("Oil engineer customization", enableOil)
     state.commands = (O.towerOrders or O.shields or O.engineers)
       and try("shield, siege tower and engineer orders", enableCommands)
     if G.data then
@@ -1976,7 +2157,8 @@ return {
           return crewPolicy and crewPolicy(tower)
         end, hasCrewPolicy = crewPolicy ~= nil,
         player = O.passengers, ai = O.aiPassengers, maxTribes = MAX_TRIBES,
-        lift = lift, slow = slow, crewNeeded = O.towerCrew and G.towerCrewNeeded or 0,
+        lift = lift, slow = slow, fallDamage = number(config, "towers", "fall_damage", 0, 100),
+        barDrop = number(config, "towers", "health_bar_drop", 0, 100), crewNeeded = O.towerCrew and G.towerCrewNeeded or 0,
         playerStride = P.STRIDE, aiType = G.players + P.AI_TYPE,
         aob = { updateCall = AOB_UPDATE_CALL, updateTable = UPDATE_TABLE, currentAt = UPDATE_CURRENT_AT,
           instruction = AOB_INSTRUCTION, moveCommand = OILAT.AOB_MOVE_COMMAND,
@@ -1992,6 +2174,8 @@ return {
       MODULE_NAME, word(O.pits, state.pits), O.pitDamage))
     log(INFO, string.format("%s: siege tower passengers: player %s, AI %s", MODULE_NAME,
       word(O.passengers, state.riders), word(O.aiPassengers, state.riders)))
+    log(INFO, string.format("%s: player siege engines by stance %s, moving up to the troop's target %s",
+      MODULE_NAME, word(O.stances, state.stances), word(O.moveUp, state.stances)))
     log(INFO, string.format("%s: oil aim %s, oil spread %s (%d tiles, building damage %s)", MODULE_NAME,
       word(O.oilAim, state.oil), word(O.oilSpread, state.oil), O.oilAmount, O.oilDamage and "on" or "off"))
     log(INFO, string.format("%s: catapults %s, shooting on the way %s (fire ballistas %s), other enemies %s, "

@@ -46,6 +46,28 @@ options:
   - '{{ai}}'
   - '{{fixes}}'
   - '{{cat_siege_targeting}}'
+- url: improved-siegeengines.catapults.stances
+  name: improved-siegeengines-catapults-stances
+  text: '{{catapults_stances_details}}'
+  display: UCP2Switch
+  contents:
+    type: boolean
+    value: true
+  header: '{{catapults_stances}}'
+  category:
+  - '{{improvements}}'
+  - '{{cat_siege_targeting}}'
+- url: improved-siegeengines.catapults.move_up
+  name: improved-siegeengines-catapults-move-up
+  text: '{{catapults_move_up_details}}'
+  display: UCP2Switch
+  contents:
+    type: boolean
+    value: true
+  header: '{{catapults_move_up}}'
+  category:
+  - '{{improvements}}'
+  - '{{cat_siege_targeting}}'
 - display: GroupBox
   hasHeader: true
   header: '{{tents_group}}'
@@ -194,6 +216,28 @@ options:
       value: false
     header: '{{towers_passenger_slow}}'
     text: '{{towers_passenger_slow_tooltip}}'
+  - url: improved-siegeengines.towers.fall_damage
+    name: improved-siegeengines-towers-fall-damage
+    display: Number
+    contents:
+      type: integer
+      value: 50
+      min: 0
+      max: 100
+      step: 5
+    header: '{{towers_fall_damage}}'
+    text: '{{towers_fall_damage_tooltip}}'
+  - url: improved-siegeengines.towers.health_bar_drop
+    name: improved-siegeengines-towers-health-bar-drop
+    display: Number
+    contents:
+      type: integer
+      value: 38
+      min: 0
+      max: 100
+      step: 1
+    header: '{{towers_health_bar_drop}}'
+    text: '{{towers_health_bar_drop_tooltip}}'
   category:
   - '{{balance_changes}}'
   - '{{cat_siege_sapping}}'
@@ -229,6 +273,17 @@ options:
         type: boolean
         value: false
       header: '{{oil_damage}}'
+  - url: improved-siegeengines.oil.impact
+    name: improved-siegeengines-oil-impact
+    display: Number
+    contents:
+      type: integer
+      value: 50
+      min: 0
+      max: 100
+      step: 5
+    header: '{{oil_impact}}'
+    text: '{{oil_impact_tooltip}}'
   category:
   - '{{balance_changes}}'
   - '{{cat_siege_sapping}}'

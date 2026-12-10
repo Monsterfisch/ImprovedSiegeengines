@@ -50,3 +50,13 @@ cat_siege_crews: Équipes et engins de siège
 cat_siege_digging: Engins de siège et creusement
 cat_siege_sapping: Siège et sape
 cat_siege_targeting: Siège et ciblage
+towers_fall_damage: Damage when a carrying tower is destroyed (% of health)
+towers_fall_damage_tooltip: Troops riding a siege tower that is destroyed fall off and lose this share of their full health instead of dying. 100 kills them all.
+towers_health_bar_drop: Siege tower health bar lower (% of the tower)
+towers_health_bar_drop_tooltip: Draws a siege tower's health bar this far down the tower, below the troops on its top, so they do not hide it. 0 keeps it on top.
+oil_impact: Oil engineer pour damage (% of health)
+oil_impact_tooltip: When an engineer pours his pot of oil, enemy troops on the tile it lands on and the eight tiles around it lose this share of their full health at once. 0 switches it off.
+catapults_stances: 'Les engins de siège suivent leur posture'
+catapults_stances_details: 'Vos catapultes et trébuchets ne choisissent des cibles d''eux-mêmes que selon leur posture : tenir la position - aucune, défensive - bâtiments, agressive - troupes et bâtiments. Les balistes incendiaires en posture agressive tirent aussi sur les bâtiments d''elles-mêmes. Sans pierres, ils ne tirent pas.'
+catapults_move_up: 'Les engins de siège avancent vers la cible de leur groupe'
+catapults_move_up_details: 'Quand une catapulte ou un trébuchet d''un groupe tire sur une cible hors de portée des autres, les autres avancent jusqu''à pouvoir l''atteindre (postures défensive et agressive seulement).'

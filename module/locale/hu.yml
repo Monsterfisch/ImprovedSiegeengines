@@ -50,3 +50,13 @@ cat_siege_crews: Ostromlegénység és -felszerelés
 cat_siege_digging: Ostromgépek és ásás
 cat_siege_sapping: Ostrom és aláaknázás
 cat_siege_targeting: Ostrom és célpontválasztás
+towers_fall_damage: Damage when a carrying tower is destroyed (% of health)
+towers_fall_damage_tooltip: Troops riding a siege tower that is destroyed fall off and lose this share of their full health instead of dying. 100 kills them all.
+towers_health_bar_drop: Siege tower health bar lower (% of the tower)
+towers_health_bar_drop_tooltip: Draws a siege tower's health bar this far down the tower, below the troops on its top, so they do not hide it. 0 keeps it on top.
+oil_impact: Oil engineer pour damage (% of health)
+oil_impact_tooltip: When an engineer pours his pot of oil, enemy troops on the tile it lands on and the eight tiles around it lose this share of their full health at once. 0 switches it off.
+catapults_stances: 'Az ostromgépek követik a harci állásukat'
+catapults_stances_details: 'A katapultok és trebuchetek csak az állásuk szerint választanak célt maguktól: helytartás - semmit, védekező - épületeket, támadó - csapatokat és épületeket. A tüzes ballisták támadó állásban maguktól épületekre is lőnek. Kő nélkül nem lőnek.'
+catapults_move_up: 'Az ostromgépek felzárkóznak a csoportjuk célpontjához'
+catapults_move_up_details: 'Ha egy csoport egyik katapultja vagy trebuchetje olyasmire lő, amit a többi nem ér el, a többi előrébb megy, amíg el nem éri (csak védekező és támadó állásban).'

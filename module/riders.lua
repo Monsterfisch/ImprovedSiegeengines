@@ -4,8 +4,11 @@
   Foot soldiers ride on top of a siege tower: up to 9, on the 3x3 square the tower docks with.
   They stay ordinary units the whole time - drawn on the tower's top, moved with it every tick,
   at the docked tower's height (so arrows from below do a third of the damage and swords cannot
-  reach them), ranged ones shooting while it rolls. When the tower is destroyed they die with it,
-  through the game's own dying path. When it docks they are simply left standing on the docked
+  reach them), ranged ones shooting while it rolls. When the tower is destroyed they fall off and
+  lose towers.fall_damage % of their full health (50 by default; those with less left die through
+  the game's own dying path, as all of them did before). The tower's health bar is drawn
+  towers.health_bar_drop % of its picture's height lower, below the deck the riders stand on, so
+  they no longer cover it (both of the game's places that draw a unit's health bar). When it docks they are simply left standing on the docked
   tower, which covers the same 3x3.
 
   Player: select foot soldiers, point at an own siege tower (the "man the engine" arrows) and
@@ -44,6 +47,12 @@ local AI_RANGED = { 22, 23, 70, 72, 76 }
 -- 80 by 30 pixels, 118 above the ground point - the docked tower's height).
 local HALF_FULL = 5          -- passengers (of 9) from which a tower is one speed step slower
 -- setUnitValues: a unit's speed from the table by unit type (read live, so balance changes count).
+-- The two places that draw a unit's health bar (push 0x10 / mov ecx, pictures / call): in
+-- renderUnits, and in renderMap.
+local AOB_BAR_UNITS = "8D 54 39 FA 52 83 C0 11 53 50 6A 10 B9"
+local BAR_UNITS_AT = 0x0A
+local AOB_BAR_MAP = "6A 10 B9 ? ? ? ? E8 ? ? ? ? 66 83 BE ? ? ? ? 49 75 ? 0F BF 96"
+local BAR_SIZE = 7
 local AOB_SPEED = "0F B7 04 BD ? ? ? ? 33 D2 66 89 86 60 09 00 00"
 local AOB_TILE_BITS = "F6 04 5D ? ? ? ? 10 74 0D 83 BE"
 -- All riders stand on the tower's own tile and point; the places are only where they are drawn.
@@ -503,7 +512,7 @@ T.pre = [[
   cmp byte [RIDE + esi + 6], 1
   je .boarding
   cmp word [UNITS + 0x2A0 + ebp], 0
-  jne .kill
+  jne .fall
   mov ax, [UNITS + 0x96 + ebp]
   cmp ax, [UNITS + 0x96 + ebx]
   jne .off
@@ -514,6 +523,30 @@ T.pre = [[
 .gone:
   cmp byte [RIDE + esi + 6], 2
   jne .clear
+.fall:
+  mov ecx, [UNITS + 0x3CC + ebx]
+  test ecx, ecx
+  jle .kill
+  mov eax, ecx
+  imul eax, eax, FALLDAMAGE
+  cdq
+  mov ecx, 100
+  idiv ecx
+  cmp eax, [UNITS + 0x3C8 + ebx]
+  jge .kill
+  sub [UNITS + 0x3C8 + ebx], eax
+  mov eax, [UNITS + 0x3C8 + ebx]
+  imul eax, eax, 100
+  cdq
+  idiv dword [UNITS + 0x3CC + ebx]
+  mov [UNITS + 0x2D4 + ebx], ax
+  cdq
+  mov ecx, 10
+  idiv ecx
+  mov [UNITS + 0x38 + ebx], ax
+  mov word [UNITS + 0xBC + ebx], 0
+  mov dword [UNITS + 0x64 + ebx], 0
+  jmp .release
 .kill:
   mov dword [UNITS + 0x3C8 + ebx], 0
   mov word [UNITS + 0x2A0 + ebx], 1
@@ -1235,6 +1268,28 @@ T.pinAll = [[
   ret
 ]]
 
+-- renderMap and renderUnits, about to draw a unit's health bar (esi = the unit * 0x490; on the
+-- stack the bar's picture, x and y): a siege tower's bar goes BARDROP % of its picture lower, below
+-- the deck where its riders stand.
+T.healthBar = [[
+  cmp word [UNITS + 0x8E + esi], TOWER
+  jne .draw
+  push eax
+  push edx
+  movzx eax, word [UNITS + 0x1A + esi]
+  imul eax, eax, BARDROP
+  cdq
+  mov ecx, 100
+  idiv ecx
+  add [esp + 0x10], eax
+  pop edx
+  pop eax
+.draw:
+  push 0x10
+  mov ecx, PICTURES
+  jmp BACK
+]]
+
 -- renderMap, where it reads whether to draw a unit (esi = the unit * 0x490, ebx = its vanish
 -- field; di / cx = where it is drawn): a rider is drawn unless it or its tower stands in a
 -- gatehouse, on its place on the deck, and always after the tower: the queue of units is a ring
@@ -1399,6 +1454,17 @@ function riders.enable(env)
   end
   local tileBits = optionalOperand(AOB_TILE_BITS, "siege tower draw ordering", 3)
   local speeds = env.slow and optionalOperand(AOB_SPEED, "loaded siege tower slowdown", 4) or 0
+  local bars = {}
+  if (env.barDrop or 0) > 0 then
+    local foundUnits, atUnits = pcall(scan, AOB_BAR_UNITS, "the health bar")
+    local foundMap, atMap = pcall(scan, AOB_BAR_MAP, "the health bar")
+    if foundUnits and foundMap then
+      bars = { atUnits + BAR_UNITS_AT, atMap }
+      for _, at in ipairs(bars) do expectBytes(at, { 0x6A, 0x10, 0xB9 }, "the health bar") end
+    else
+      log(WARNING, "improved-siegeengines: siege tower health bars stay on top (the health bar drawing was not found)")
+    end
+  end
   local ride = core.allocate(G.maxUnits * RECORD, true)
   local tslot = core.allocate(G.maxUnits * 9 * 2, true)
   local rd = core.allocate(0x100, true)
@@ -1422,6 +1488,7 @@ function riders.enable(env)
     SPEEDS = speeds, HALFFULL = HALF_FULL, TILEBITS = tileBits,
     ALT = alt, RIDE = ride, TSLOT = tslot, RDAT = rd, RECORD = RECORD, TILES = 0x13A10,
     BIDS = G.buildingIds, BTYPE = G.buildingType, GATEFIRST = GATEHOUSES[1], GATELAST = GATEHOUSES[2], TOWER = TOWER, HEIGHT = HEIGHT,
+    FALLDAMAGE = env.fallDamage or 50, BARDROP = env.barDrop or 0,
     BOARDREACH = BOARD_REACH, STOPREACH = STOP_REACH, AIREACH = AI_REACH,
     BOARDABLE = boardable, AIRANGED = ranged, SLOTS = slots, ORIGS = originals,
     TILEAT = G.tileAt, PSTRIDE = env.playerStride, AITYPE = env.aiType, CREWNEEDED = env.crewNeeded,
@@ -1485,6 +1552,11 @@ function riders.enable(env)
   v.SKIP = (stuck + STUCK_SIZE + rd32(stuck + 11)) & 0xFFFFFFFF
   v.BACK, v.AREA = stuck + STUCK_SIZE, G.area
   local stuckCode = assemble(T.stuck, v)
+  local barCodes = {}
+  for i, at in ipairs(bars) do
+    v.BACK, v.PICTURES = at + BAR_SIZE, rd32(at + 3)
+    barCodes[i] = assemble(T.healthBar, v)
+  end
 
   -- saved games: who rides where
   modules["map-extensions"]:registerSection(SAVE_SECTION, {
@@ -1532,6 +1604,9 @@ function riders.enable(env)
   env.patch(flat, env.jumpCode(flat, flatCode, FLAT_HEIGHT_SIZE), FLAT_HEIGHT_SIZE)
   env.patch(vanish, env.jumpCode(vanish, vanishCode, DRAW_VANISH_SIZE), DRAW_VANISH_SIZE)
   env.patch(stuck, env.jumpCode(stuck, stuckCode, STUCK_SIZE), STUCK_SIZE)
+  for i, at in ipairs(bars) do
+    env.patch(at, env.jumpCode(at, barCodes[i], BAR_SIZE), BAR_SIZE)
+  end
   env.patch(typeSelect, env.jumpCode(typeSelect, typeCode, TYPE_SELECT_SIZE), TYPE_SELECT_SIZE)
   env.patch(groupSelect, env.jumpCode(groupSelect, groupCode, GROUP_SELECT_SIZE), GROUP_SELECT_SIZE)
   if env.player then

@@ -50,3 +50,13 @@ cat_siege_crews: خدمه و تجهیزات محاصره
 cat_siege_digging: تجهیزات محاصره و حفاری
 cat_siege_sapping: محاصره و نقب‌زنی
 cat_siege_targeting: محاصره و هدف‌گیری
+towers_fall_damage: Damage when a carrying tower is destroyed (% of health)
+towers_fall_damage_tooltip: Troops riding a siege tower that is destroyed fall off and lose this share of their full health instead of dying. 100 kills them all.
+towers_health_bar_drop: Siege tower health bar lower (% of the tower)
+towers_health_bar_drop_tooltip: Draws a siege tower's health bar this far down the tower, below the troops on its top, so they do not hide it. 0 keeps it on top.
+oil_impact: Oil engineer pour damage (% of health)
+oil_impact_tooltip: When an engineer pours his pot of oil, enemy troops on the tile it lands on and the eight tiles around it lose this share of their full health at once. 0 switches it off.
+catapults_stances: 'ماشین‌های محاصره از حالت خود پیروی می‌کنند'
+catapults_stances_details: 'منجنیق‌ها و تربوشه‌های شما فقط به اندازه‌ای که حالتشان اجازه می‌دهد خودشان هدف انتخاب می‌کنند: ایستادن در جا - هیچ، دفاعی - ساختمان‌ها، تهاجمی - نیروها و ساختمان‌ها. بالیستاهای آتشین در حالت تهاجمی خودشان به ساختمان‌ها هم شلیک می‌کنند. بدون سنگ شلیک نمی‌کنند.'
+catapults_move_up: 'ماشین‌های محاصره به سوی هدف گروهشان پیش می‌روند'
+catapults_move_up_details: 'وقتی یک منجنیق یا تربوشه از یک گروه به هدفی شلیک می‌کند که بقیه به آن نمی‌رسند، بقیه جلو می‌روند تا برسند (فقط در حالت دفاعی و تهاجمی).'

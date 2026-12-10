@@ -50,3 +50,13 @@ cat_siege_crews: Belagerungstrupps und Gerät
 cat_siege_digging: Belagerungsgerät und Graben
 cat_siege_sapping: Belagerung und Untergraben
 cat_siege_targeting: Belagerung und Zielwahl
+towers_fall_damage: Schaden bei Zerstörung eines beladenen Turms (% der Gesundheit)
+towers_fall_damage_tooltip: Truppen auf einem zerstörten Belagerungsturm fallen herunter und verlieren diesen Anteil ihrer vollen Gesundheit, statt zu sterben. 100 tötet alle.
+towers_health_bar_drop: Lebensbalken des Belagerungsturms tiefer (% des Turms)
+towers_health_bar_drop_tooltip: Zeichnet den Lebensbalken eines Belagerungsturms so weit unten am Turm, unter den Truppen auf seiner Plattform, damit sie ihn nicht verdecken. 0 lässt ihn oben.
+oil_impact: Schaden durch Ölguss der Ingenieure (% der Gesundheit)
+oil_impact_tooltip: Gießt ein Ingenieur seinen Öltopf aus, verlieren feindliche Truppen auf dem getroffenen Feld und den acht Feldern darum sofort diesen Anteil ihrer vollen Gesundheit. 0 schaltet es aus.
+catapults_stances: 'Belagerungsgeräte folgen ihrer Haltung'
+catapults_stances_details: 'Deine Katapulte und Tribocks suchen sich Ziele nur so, wie ihre Haltung es erlaubt: Stellung halten - keine, defensiv - Gebäude, aggressiv - Truppen und Gebäude. Feuerballisten beschießen auf aggressiv auch Gebäude von selbst. Ohne Steine schießen sie nicht.'
+catapults_move_up: 'Belagerungsgeräte rücken zum Ziel ihrer Gruppe vor'
+catapults_move_up_details: 'Schießt ein Katapult oder Tribock einer Gruppe auf etwas, das die anderen nicht erreichen, rücken die anderen vor, bis sie es erreichen (nur defensiv und aggressiv).'
