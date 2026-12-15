@@ -3036,7 +3036,8 @@ templates.oilGame = [[
 
 ---------------------------------------------------------------------------------------
 -- Player catapults and trebuchets by stance (their idle code, where it would look for a unit
--- target; esi = unit * 0x490, ebx = unit). A pending order (5 / 0x16) keeps the game's code.
+-- target; esi = unit * 0x490, ebx = unit). A pending order (5 / 0x16) or an order the player
+-- gave (a unit, ground, a building, a wall, an object) keeps the game's code.
 -- Stand ground: nothing. Defensive: buildings. Aggressive: units, then buildings.
 -- Buildings come from the AI's building search (its hook runs this module's search for an
 -- engine marked in D + 0x18 this tick). Nothing found: lua may move it up toward its group.
@@ -3046,6 +3047,17 @@ templates.humanSiege = [[
   cmp al, 5
   je .back
   cmp al, 0x16
+  je .back
+  movzx eax, word [esi + TARGETING]
+  cmp eax, 4
+  je .back
+  cmp eax, 5
+  je .back
+  cmp eax, 9
+  je .back
+  cmp eax, 0x17
+  je .back
+  cmp eax, 0x22
   je .back
   movsx eax, word [esi + UTRIBE]
   test eax, eax
@@ -3112,6 +3124,131 @@ templates.humanBallista = [[
   ORIGINAL
   push BACK
   ret
+]]
+
+---------------------------------------------------------------------------------------
+-- Player mangonels on stand ground: no shot of their own (esi = unit * 0x490). An order the
+-- player gave (a unit, ground, a building, a wall, an object) keeps the game's code, which is
+-- the replaced compare (Rebalancer sets its distance, so it is copied as it is).
+---------------------------------------------------------------------------------------
+templates.mangonelStance = [[
+  movzx eax, word [esi + TARGETING]
+  cmp eax, 4
+  je .orig
+  cmp eax, 5
+  je .orig
+  cmp eax, 9
+  je .orig
+  cmp eax, 0x17
+  je .orig
+  cmp eax, 0x22
+  je .orig
+  movsx eax, word [esi + UTRIBE]
+  test eax, eax
+  jle .orig
+  imul eax, eax, TSTRIDE
+  cmp word [TRIBES + STANCE + eax], 0
+  jne .orig
+  jmp NONE
+.orig:
+  ORIGINAL
+  jle .acquire
+  jmp CONT
+.acquire:
+  jmp ACQ
+]]
+
+-- The first hit on an undamaged wall knocks it down a step only when the hit does damage
+-- (esi = damage). Replaces jne <no knock> / test [wall flags], 0x10000.
+templates.spareWalls = [[
+  jne .skip
+  test esi, esi
+  jle .skip
+  ORIGINAL
+  jmp RESUME
+.skip:
+  jmp SKIP
+]]
+
+-- In place of playWorkCommandSpeech (thiscall, one argument) after a "man the engine" click: at
+-- a siege tower with no engineer selected, the soldiers answer with their move line.
+templates.manSpeech = [[
+  mov eax, [ENGINE]
+  cmp eax, 1
+  jl .work
+  cmp eax, MAXUNITS
+  jge .work
+  imul eax, eax, 0x490
+  cmp word [UNITS + 0x8E + eax], TOWER
+  jne .work
+  push edx
+  mov edx, 1
+.loop:
+  cmp edx, MAXUNITS
+  jge .move
+  imul eax, edx, 0x490
+  cmp word [UNITS + 0x34 + eax], 0
+  je .next
+  cmp word [UNITS + 0x8E + eax], ENGINEER
+  jne .next
+  cmp word [UNITS + 0x8C + eax], 2
+  je .engineer
+.next:
+  inc edx
+  jmp .loop
+.engineer:
+  pop edx
+  jmp WORK
+.move:
+  pop edx
+  jmp MOVE
+.work:
+  jmp WORK
+]]
+
+-- After engineers were sent to a siege tent (ebp = tent * 0x32C): if the tent is the local
+-- player's and none of their engineers is still selected, the placement cursor ends.
+templates.tentCheck = [[
+  pushad
+  movsx eax, word [ebp + OWNER]
+  cmp eax, [CURPLAYER]
+  jne .out
+  cmp dword [SUBTYPE], 0
+  je .out
+  mov ecx, 1
+.loop:
+  cmp ecx, MAXUNITS
+  jge .clear
+  imul edx, ecx, 0x490
+  cmp word [UNITS + 0x34 + edx], 0
+  je .next
+  cmp word [UNITS + 0x8E + edx], ENGINEER
+  jne .next
+  cmp word [UNITS + 0x8C + edx], 2
+  je .out
+.next:
+  inc ecx
+  jmp .loop
+.clear:
+  mov dword [SUBTYPE], 0
+  mov dword [MODE2], 0
+.out:
+  popad
+  ret
+]]
+
+templates.tentAll = [[
+  call CHECK
+  jmp BACK
+]]
+
+templates.tentLeft = [[
+  call CHECK
+  pop edi
+  pop esi
+  pop ebp
+  mov eax, 1
+  jmp BACK
 ]]
 
 return templates

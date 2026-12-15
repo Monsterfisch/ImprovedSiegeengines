@@ -57,6 +57,16 @@ towers_health_bar_drop_tooltip: Zeichnet den Lebensbalken eines Belagerungsturms
 oil_impact: Schaden durch Ölguss der Ingenieure (% der Gesundheit)
 oil_impact_tooltip: Gießt ein Ingenieur seinen Öltopf aus, verlieren feindliche Truppen auf dem getroffenen Feld und den acht Feldern darum sofort diesen Anteil ihrer vollen Gesundheit. 0 schaltet es aus.
 catapults_stances: 'Belagerungsgeräte folgen ihrer Haltung'
-catapults_stances_details: 'Deine Katapulte und Tribocks suchen sich Ziele nur so, wie ihre Haltung es erlaubt: Stellung halten - keine, defensiv - Gebäude, aggressiv - Truppen und Gebäude. Feuerballisten beschießen auf aggressiv auch Gebäude von selbst. Ohne Steine schießen sie nicht.'
+catapults_stances_details: 'Deine Katapulte und Tribocks suchen sich Ziele nur so, wie ihre Haltung es erlaubt: Stellung halten - keine (auch Mangen), defensiv - Gebäude, aggressiv - Truppen und Gebäude. Feuerballisten beschießen auf aggressiv auch Gebäude von selbst. Ohne Steine schießen sie nicht.'
 catapults_move_up: 'Belagerungsgeräte rücken zum Ziel ihrer Gruppe vor'
 catapults_move_up_details: 'Schießt ein Katapult oder Tribock einer Gruppe auf etwas, das die anderen nicht erreichen, rücken die anderen vor, bis sie es erreichen (nur defensiv und aggressiv).'
+catapults_spare_walls: 'Geschosse verschonen eigene und verbündete Mauern'
+catapults_spare_walls_details: 'Deine Mangen, Katapulte und Tribocks beschädigen oder senken eigene und verbündete Mauern nicht mehr, wie bei der KI.'
+tents_end_placement: 'Belagerungsgeräte nicht mehr platzieren, wenn keine Ingenieure übrig sind'
+tents_end_placement_details: 'Das Platzieren mehrerer Belagerungszelte endet, sobald jeder ausgewählte Ingenieur einem Zelt zugeteilt ist.'
+towers_passenger_seats: 'Plätze auf einem Belagerungsturm'
+towers_passenger_seats_tooltip: 'Wie viele Fußsoldaten auf einem Belagerungsturm mitfahren (1 bis 9).'
+towers_deselect_boarding: 'Soldaten auf dem Weg zum Turm abwählen'
+towers_deselect_boarding_tooltip: 'Soldaten, die auf einen Belagerungsturm geschickt werden, verlassen sofort die Auswahl, wie Ingenieure, die ein Gerät bemannen.'
+towers_boarding_speech: 'Soldaten antworten mit ihrem eigenen Satz'
+towers_boarding_speech_tooltip: 'Soldaten, die auf einen Belagerungsturm geschickt werden, antworten mit ihrem eigenen Bewegungssatz statt dem Arbeitssatz der Ingenieure.'

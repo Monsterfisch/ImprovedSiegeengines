@@ -57,6 +57,16 @@ towers_health_bar_drop_tooltip: Draws a siege tower's health bar this far down t
 oil_impact: Oil engineer pour damage (% of health)
 oil_impact_tooltip: When an engineer pours his pot of oil, enemy troops on the tile it lands on and the eight tiles around it lose this share of their full health at once. 0 switches it off.
 catapults_stances: 'Siege engines follow their stance'
-catapults_stances_details: 'Your catapults and trebuchets only pick targets by themselves as their stance allows: stand ground - none, defensive - buildings, aggressive - troops and buildings. Fire ballistas on aggressive also shoot buildings by themselves. They need stones to shoot.'
+catapults_stances_details: 'Your catapults and trebuchets only pick targets by themselves as their stance allows: stand ground - none (mangonels too), defensive - buildings, aggressive - troops and buildings. Fire ballistas on aggressive also shoot buildings by themselves. They need stones to shoot.'
 catapults_move_up: 'Siege engines move up to their group''s target'
 catapults_move_up_details: 'When one catapult or trebuchet of a group shoots at something the others cannot reach, the others move up until they can (defensive and aggressive only).'
+catapults_spare_walls: 'Thrown stones spare your and your allies'' walls'
+catapults_spare_walls_details: 'Your mangonels, catapults and trebuchets no longer damage or lower your own or allied walls, like the AI''s.'
+tents_end_placement: 'Stop placing siege engines when no engineers are left'
+tents_end_placement_details: 'Placing siege tents one after another ends once every selected engineer has been sent to a tent.'
+towers_passenger_seats: 'Siege tower seats'
+towers_passenger_seats_tooltip: 'How many foot soldiers ride on one siege tower (1 to 9).'
+towers_deselect_boarding: 'Deselect soldiers sent onto a tower'
+towers_deselect_boarding_tooltip: 'Soldiers sent onto a siege tower leave the selection at once, like engineers sent to man an engine.'
+towers_boarding_speech: 'Soldiers answer with their own line'
+towers_boarding_speech_tooltip: 'Soldiers sent onto a siege tower answer with their own move line instead of the engineers'' work line.'

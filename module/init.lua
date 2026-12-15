@@ -48,7 +48,7 @@
   siege logic: the targets, shooting on the way and scatter in 1, the tents by range, the
   engineers, the tower orders and docking in 3, 4 and its passengers in 5 are off for it.
 
-  5. Siege tower passengers (riders.lua): foot soldiers ride on top of a siege tower, up to 9,
+  5. Siege tower passengers (riders.lua): foot soldiers ride on top of a siege tower, up to 4 (passenger_seats, 1-9),
      shooting from there while it rolls; AI towers take on their own ranged troops close by.
 ]]
 
@@ -58,10 +58,11 @@ local MODULE_NAME = "improved-siegeengines"
 
 local DEFAULTS = {
   catapults = { enabled = false, on_the_way = false, other_enemies = false, scatter = 100,
-    drop_destroyed = false, stances = true, move_up = true },
-  tents = { free = false, range = false, variation = 10, engineers = false, defensive_crews = false },
+    drop_destroyed = false, stances = true, move_up = true, spare_friendly_walls = true },
+  tents = { free = false, range = false, variation = 10, engineers = false, defensive_crews = false,
+    end_placement = true },
   towers = { dock = false, orders = false, crew = false, pits = true, pit_damage = 10, passengers = false, ai_passengers = false, passenger_lift = 4, passenger_slow = false,
-    fall_damage = 50, health_bar_drop = 38 },
+    fall_damage = 50, health_bar_drop = 38, passenger_seats = 4, deselect_boarding = true, boarding_speech = true },
   shields = { enabled = false },
   oil = { aim = false, spread = false, amount = 41, damage = false, impact = 50 },
   diagnostics = { log = false },
@@ -1476,6 +1477,7 @@ function bind.enableStances(moveUp)
     end
     sites[#sites + 1] = { at = at, values = with({
       PENDING = G.units + bind.PENDING_ORDER, BACK = at + 6, HARASS = harass, ACQ = acquire,
+      TARGETING = G.units + U.TARGETING,
       FOUND = found, NOTARGET = none, AIFOUND = ai + 0x13,
       LUA = luaFunction("moving siege engines up to their troop's target", bind.moveUp),
     }) }
@@ -1505,27 +1507,130 @@ function bind.enableStances(moveUp)
     if rd32(ballista + 3) ~= G.units + U.CLOSEST_ENEMY or rd32(ballista + 14) ~= G.units + U.TARGETING then
       error("the unit layout could not be verified", 0)
     end
-    local original = {}
-    for k = 0, 8 do original[#original + 1] = string.format("0x%02X", byte(ballista + k)) end
-    local stub = assemble(templates.humanBallista:gsub("ORIGINAL", "db " .. table.concat(original, ",")),
-      with({ AIBRANCH = jne + 6, BACK = ballista + 9, TARGETING = G.units + U.TARGETING }))
-    patch(ballista, jumpCode(ballista, stub, 9), 9)
-    -- the AI's "enemy near enough to look" distance equals the player's (Rebalancer sets the
-    -- player's from fbal_range but the AI's from towerbal_range), so both search alike
+    -- the AI's "enemy near enough to look" distance and the player's are made equal (Rebalancer
+    -- sets the player's from fbal_range but the AI's from towerbal_range), so both search alike;
+    -- both take the larger one: lowering the AI's left AI fire ballistas blind to enemies they
+    -- could reach (1.0.45)
     local aiGate = jne + 6 + FB.FB_GATE
     expectBytes(aiGate - 7, FB.FB_ENEMY[2], "the AI fire ballista's enemy distance")
     if rd32(aiGate - 4) ~= G.units + U.CLOSEST_ENEMY then
       error("the AI fire ballista's enemy distance is not the code this module knows", 0)
     end
-    local playerGate = u16(ballista + 7)
-    if u16(aiGate) ~= playerGate then
+    local playerGate, gate = u16(ballista + 7), u16(aiGate)
+    local original = {}
+    for k = 0, 8 do original[#original + 1] = byte(ballista + k) end
+    if gate > playerGate then
+      original[8], original[9] = gate & 0xFF, (gate >> 8) & 0xFF   -- the player's compare, as copied
+    elseif playerGate > gate then
       patch(aiGate, { playerGate & 0xFF, (playerGate >> 8) & 0xFF }, 2)
     end
+    for k = 1, 9 do original[k] = string.format("0x%02X", original[k]) end
+    local stub = assemble(templates.humanBallista:gsub("ORIGINAL", "db " .. table.concat(original, ",")),
+      with({ AIBRANCH = jne + 6, BACK = ballista + 9, TARGETING = G.units + U.TARGETING }))
+    patch(ballista, jumpCode(ballista, stub, 9), 9)
   end)
   if not ok then
     log(WARNING, MODULE_NAME .. ": fire ballistas on aggressive keep the game's targeting: " .. tostring(problem))
   end
+  local mok, mproblem = pcall(bind.mangonelStance, with)
+  if not mok then
+    log(WARNING, MODULE_NAME .. ": mangonels keep shooting by themselves on stand ground: " .. tostring(mproblem))
+  end
+  G.mangonelStance = mok
   wr32(G.data + 0x150, moveUp and 1 or 0)
+end
+
+-- UpdateMangonel's player idle code: cmp word [esi + closestEnemyMicroDistance], <distance> (set by
+-- Rebalancer) / jle <acquire> / movzx eax, word [esi + targetingType] / cmp ax, 5 / je / cmp ax, 9 /
+-- je / pop edi (no target). The same code follows in UpdateBallista (tower ballistas), so the
+-- first of the two is the mangonel's.
+bind.MANGONEL_IDLE = "5B 83 C4 10 C3 66 81 BE ? ? ? ? ? ? 7E ? 0F B7 86 ? ? ? ? 66 3D 05 00 74 ? 66 3D 09 00 74 ? 5F C7 86"
+
+function bind.mangonelStance(with)
+  local ok, first = pcall(core.scanForAOB, bind.MANGONEL_IDLE, 0x400000, 0x700000)
+  if not ok or not first then error("the mangonel's idle code: not found", 0) end
+  local ok2, second = pcall(core.scanForAOB, bind.MANGONEL_IDLE, first + 1, 0x700000)
+  if not ok2 or not second then error("the tower ballista's idle code: not found", 0) end
+  local at = first + 5
+  if rd32(at + 3) ~= G.units + U.CLOSEST_ENEMY or rd32(at + 0xE) ~= G.units + U.TARGETING then
+    error("the unit layout could not be verified", 0)
+  end
+  local original = {}
+  for k = 0, 8 do original[#original + 1] = string.format("0x%02X", byte(at + k)) end
+  local stub = assemble(templates.mangonelStance:gsub("ORIGINAL", "db " .. table.concat(original, ",")),
+    with({ TARGETING = G.units + U.TARGETING, ACQ = at + 0xB + byte(at + 0xA), CONT = at + 0xB,
+      NONE = at + 0x1E }))
+  patch(at, jumpCode(at, stub, 11), 11)
+end
+
+-- processDamageToBuilding(attacker, ...): a negative attacker (a thrown stone's owner) is checked
+-- against the wall's team only when it is an AI (jne at +0x2F skips the check for humans), and
+-- the first hit knocks 20 off an undamaged wall even when the hit does no damage (+0x142).
+bind.BUILDING_DAMAGE = "83 EC 0C 53 55 56 8B 74 24 30 33 ED 33 D2 3B F5 57 8B F9"
+
+function bind.enableSpareWalls()
+  local f = scan(bind.BUILDING_DAMAGE, "the building damage")
+  expectBytes(f + 0x21, { 0xF7, 0xDE, 0x83, 0x3C, 0xB5 }, "the attacker's team check")
+  expectBytes(f + 0x2A, { 0xFF, 0x89, 0x74, 0x24, 0x34, 0x75, 0x09, 0xBA, 0x01, 0x00, 0x00, 0x00 },
+    "the attacker's team check")
+  expectBytes(f + 0x142, { 0x75, 0x39, 0xF7, 0x84, 0x9F }, "the first hit on a wall")
+  expectBytes(f + 0x14C, { 0x00, 0x01, 0x00, 0x75, 0x2C }, "the first hit on a wall")
+  expectBytes(f + 0x17D, { 0x3B, 0xF5, 0x0F, 0x8E }, "the wall damage")
+  local original = {}
+  for k = 0, 10 do original[#original + 1] = string.format("0x%02X", byte(f + 0x144 + k)) end
+  local stub = assemble(templates.spareWalls:gsub("ORIGINAL", "db " .. table.concat(original, ",")),
+    { RESUME = f + 0x14F, SKIP = f + 0x17D })
+  patch(f + 0x2F, { 0x90, 0x90 }, 2)
+  patch(f + 0x142, jumpCode(f + 0x142, stub, 13), 13)
+end
+
+-- The "man the engine" click (cursor mode 5): queue command 0x18 for the hovered engine, then
+-- playWorkCommandSpeech. playUnitMoveSpeech takes the same arguments.
+bind.MAN_CLICK = "8B 0D ? ? ? ? 8B 15 ? ? ? ? 51 6A 18 52 B9 ? ? ? ? E8 ? ? ? ? A1 ? ? ? ? 50 B9 ? ? ? ? E8 ? ? ? ? 8B 4C 24 2C"
+bind.MOVE_SPEECH = "56 57 8B F9 6A 01 B9 ? ? ? ? E8 ? ? ? ? 8B 4C 24 0C 8B F0 8D 44 24 0C 50 51 8B CF E8 ? ? ? ? 8D 48 EA"
+
+function bind.enableManSpeech()
+  bind.readUnits()
+  local click = scan(bind.MAN_CLICK, "the man-the-engine click")
+  local at = click + 0x25
+  local work = callTarget(at, "the work speech")
+  local move = scan(bind.MOVE_SPEECH, "the move speech")
+  if byte(click + 0x1A) ~= 0xA1 or rd32(click + 0x21) ~= rd32(click + 0x1B) then
+    error("the man-the-engine click is not the code this module knows", 0)
+  end
+  local stub = assemble(templates.manSpeech, { ENGINE = rd32(click + 2), UNITS = G.units,
+    MAXUNITS = G.maxUnits, TOWER = UT.TOWER, ENGINEER = UT.ENGINEER, WORK = work, MOVE = move })
+  patch(at, { 0xE8, core.itob(core.getRelativeAddress(at, stub, -5)) }, 5)
+end
+
+-- giveTribeAnInstruction, engineers to a siege tent: the case (building type field at +3) and
+-- where it ends: all engineers the tent needs sent (je at +5), or no troop member left (+0x1D).
+bind.TENT_CASE = "66 83 BD ? ? ? ? 1C 75 12 66 C7 86 ? ? ? ? 09 00 66 89 BE ? ? ? ? EB 42 83 6C 24 10 01"
+bind.TENT_END = "83 6C 24 3C 01 0F 84 ? ? ? ? 8B 54 24 18 0F BF 42 5C 39 44 24 10 0F 8C ? ? ? ? 5F 5E 5D B8 01 00 00 00 5B 83 C4 1C C2 14 00"
+-- What is being placed (read by the build cursor), and the right click that clears it.
+bind.PLACING = "8B 15 ? ? ? ? 81 C2 B4 FE FF FF 89 15"
+bind.PLACING_CLEAR = "83 3D ? ? ? ? 6A 74 06 89 2D ? ? ? ? 89 2D ? ? ? ? 5E 5B 5F 5D C3"
+
+function bind.enableTentEnd()
+  bind.readUnits()
+  local case = scan(bind.TENT_CASE, "the engineers' siege tent order")
+  local done = scan(bind.TENT_END, "the engineers' siege tent order")
+  if done - case ~= 0x53 then error("the engineers' siege tent order is not the code this module knows", 0) end
+  local placing = rd32(scan(bind.PLACING, "the placement cursor") + 2)
+  local clear = scan(bind.PLACING_CLEAR, "the right click")
+  if rd32(clear + 2) ~= placing or rd32(clear + 11) ~= placing then
+    error("the placement cursor could not be verified", 0)
+  end
+  local move = scan(OILAT.AOB_MOVE_COMMAND, "the move order")
+  local check = assemble(templates.tentCheck, { OWNER = rd32(case + 3) + 4,
+    CURPLAYER = operand(move, OILAT.MOVE_LOCAL_PLAYER, "the local player"), SUBTYPE = placing,
+    MODE2 = rd32(clear + 17), UNITS = G.units, MAXUNITS = G.maxUnits, ENGINEER = UT.ENGINEER })
+  local finished = (done + 11 + rd32(done + 7)) & 0xFFFFFFFF
+  expectBytes(finished, { 0x5F, 0x5E, 0x5D, 0xB8, 0x01, 0x00, 0x00, 0x00, 0x5B }, "the siege tent order's end")
+  local all = assemble(templates.tentAll, { CHECK = check, BACK = finished })
+  local left = assemble(templates.tentLeft, { CHECK = check, BACK = done + 0x25 })
+  patch(done + 5, { 0x0F, 0x84, core.itob(core.getRelativeAddress(done + 5, all, -6)) }, 6)
+  patch(done + 0x1D, jumpCode(done + 0x1D, left, 8), 8)
 end
 
 local function enableStandingTargets()
@@ -2096,9 +2201,14 @@ return {
     O.oilAmount = number(config, "oil", "amount", 5, 200)
     O.oilDamage = setting(config, "oil", "damage")
     O.oilImpact = number(config, "oil", "impact", 0, 100)
+    O.spareWalls = setting(config, "catapults", "spare_friendly_walls")
+    O.tentEnd = setting(config, "tents", "end_placement")
+    O.seats = number(config, "towers", "passenger_seats", 1, 9)
+    O.deselectBoarding = setting(config, "towers", "deselect_boarding")
+    O.boardingSpeech = setting(config, "towers", "boarding_speech")
     local siege = O.catapults or O.freeSpots or O.tentRange or O.dock or O.towerCrew or O.towerOrders or O.shields
       or O.pits or O.engineers or O.standing or O.scatter < 100 or O.oilAim or O.oilSpread
-      or O.oilImpact > 0 or O.stances
+      or O.oilImpact > 0 or O.stances or O.spareWalls or O.tentEnd
     if not (siege or O.passengers or O.aiPassengers) then
       return
     end
@@ -2111,6 +2221,8 @@ return {
     state.standing = O.standing and try("siege engines dropping destroyed targets", enableStandingTargets)
     state.stances = O.stances and try("player siege engines following their stance",
       function() bind.enableStances(O.moveUp) end)
+    state.spareWalls = O.spareWalls and try("friendly walls spared by thrown stones", bind.enableSpareWalls)
+    state.tentEnd = O.tentEnd and try("siege engine placement ending with the engineers", bind.enableTentEnd)
     state.tents = (O.freeSpots or O.tentRange) and try("siege tent placement", enableTents)
     state.dock = O.dock and try("siege tower docking", enableDocking)
     state.pits = O.pits and try("killing pits under docking siege towers",
@@ -2157,6 +2269,7 @@ return {
           return crewPolicy and crewPolicy(tower)
         end, hasCrewPolicy = crewPolicy ~= nil,
         player = O.passengers, ai = O.aiPassengers, maxTribes = MAX_TRIBES,
+        seats = O.seats, deselectSent = O.deselectBoarding,
         lift = lift, slow = slow, fallDamage = number(config, "towers", "fall_damage", 0, 100),
         barDrop = number(config, "towers", "health_bar_drop", 0, 100), crewNeeded = O.towerCrew and G.towerCrewNeeded or 0,
         playerStride = P.STRIDE, aiType = G.players + P.AI_TYPE,
@@ -2165,6 +2278,8 @@ return {
           localPlayer = OILAT.MOVE_LOCAL_PLAYER } })
     end)
 
+    state.speech = state.riders and O.passengers and O.boardingSpeech
+      and try("soldiers' own answer when sent onto a siege tower", bind.enableManSpeech)
     if not state.commands then O.shields, O.towerOrders, O.engineers = false, false, false end
     state.towers = state.commands and O.towerOrders
     state.engineers = state.commands and O.engineers
@@ -2172,8 +2287,12 @@ return {
     local function word(on, ready) return not on and "off" or ready and "on" or "unavailable" end
     log(INFO, string.format("%s: killing pits under docking siege towers removed %s (%d%% tower health each)",
       MODULE_NAME, word(O.pits, state.pits), O.pitDamage))
-    log(INFO, string.format("%s: siege tower passengers: player %s, AI %s", MODULE_NAME,
-      word(O.passengers, state.riders), word(O.aiPassengers, state.riders)))
+    log(INFO, string.format("%s: siege tower passengers: player %s, AI %s, %d seats, deselected when sent %s, "
+      .. "own answer %s", MODULE_NAME, word(O.passengers, state.riders), word(O.aiPassengers, state.riders), O.seats,
+      word(O.passengers and O.deselectBoarding, state.riders), word(O.passengers and O.boardingSpeech, state.speech)))
+    log(INFO, string.format("%s: friendly walls spared %s, mangonels hold on stand ground %s, "
+      .. "placement ends with the engineers %s", MODULE_NAME, word(O.spareWalls, state.spareWalls),
+      word(O.stances, state.stances and G.mangonelStance), word(O.tentEnd, state.tentEnd)))
     log(INFO, string.format("%s: player siege engines by stance %s, moving up to the troop's target %s",
       MODULE_NAME, word(O.stances, state.stances), word(O.moveUp, state.stances)))
     log(INFO, string.format("%s: oil aim %s, oil spread %s (%d tiles, building damage %s)", MODULE_NAME,

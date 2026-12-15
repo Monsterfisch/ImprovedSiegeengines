@@ -1,7 +1,7 @@
 --[[
   Siege tower passengers.
 
-  Foot soldiers ride on top of a siege tower: up to 9, on the 3x3 square the tower docks with.
+  Foot soldiers ride on top of a siege tower: up to its seat count (1-9), on the 3x3 square the tower docks with.
   They stay ordinary units the whole time - drawn on the tower's top, moved with it every tick,
   at the docked tower's height (so arrows from below do a third of the damage and swords cannot
   reach them), ranged ones shooting while it rolls. When the tower is destroyed they fall off and
@@ -46,6 +46,9 @@ local AI_RANGED = { 22, 23, 70, 72, 76 }
 -- a tile apart, which keeps all nine on the moving tower's top deck (its sprite's deck is about
 -- 80 by 30 pixels, 118 above the ground point - the docked tower's height).
 local HALF_FULL = 5          -- passengers (of 9) from which a tower is one speed step slower
+-- The order the seats are given out in when a tower has fewer than 9: corners, the middle, then
+-- the edges (indices into PLACES, from 0).
+local SEAT_ORDER = { 0, 2, 5, 7, 8, 1, 6, 3, 4 }
 -- setUnitValues: a unit's speed from the table by unit type (read live, so balance changes count).
 -- The two places that draw a unit's health bar (push 0x10 / mov ecx, pictures / call): in
 -- renderUnits, and in renderMap.
@@ -133,7 +136,8 @@ local HOVER_LEAVE = { 0x67, { 0xC7, 0x05 }, 4 }
 
 local T = {}
 
--- TAKEN(tower): bit k set when place k carries a living passenger.
+-- TAKEN(tower): bit k set when place k carries a living passenger, or is not a seat (BLOCKED:
+-- the places past the tower's seat count).
 T.used = [[
   push ebx
   push esi
@@ -169,6 +173,7 @@ T.used = [[
   inc ecx
   jmp .loop
 .done:
+  or eax, BLOCKED
   pop ebp
   pop edi
   pop esi
@@ -468,6 +473,17 @@ T.boardTribe = [[
   push esi
   call SEND
   add esp, 8
+if DESELECTSENT
+  push esi
+  mov ecx, US
+  call DESELECT
+  cmp word [UNITS + 0xB2 + ebx], 0
+  je .sentFree
+  mov word [UNITS + 0xB2 + ebx], 0
+  movsx eax, word [UNITS + 0x96 + ebx]
+  dec dword [US + 0x24 + eax*4]
+.sentFree:
+end if
   dec dword [RDAT + 0x10]
   jmp .member
 .done:
@@ -943,6 +959,7 @@ T.update = [[
   push dword [CURRENT]
   call TAKEN
   add esp, 4
+  and eax, SEATMASK
   xor ecx, ecx
 .bits:
   test eax, eax
@@ -1055,7 +1072,7 @@ T.hover = [[
   popad
   jmp GOMAN
 .selected:
-  test eax, eax
+  and eax, SEATMASK
   jz .vanilla
   popad
   imul esi, esi, 0x490
@@ -1350,7 +1367,7 @@ T.drawVanish = [[
   push eax
   call TAKEN
   add esp, 4
-  test eax, eax
+  and eax, SEATMASK
   jz .done
   mov dword [UNITS + 0x64 + esi], 1
   end if
@@ -1474,6 +1491,10 @@ function riders.enable(env)
   local boardable, ranged = core.allocate(80, true), core.allocate(80, true)
   for _, kind in ipairs(BOARDABLE) do core.writeByte(boardable + kind, 1) end
   for _, kind in ipairs(AI_RANGED) do core.writeByte(ranged + kind, 1) end
+  local seats = math.max(1, math.min(#PLACES, env.seats or #PLACES))
+  local seatMask = 0
+  for k = 1, seats do seatMask = seatMask | (1 << SEAT_ORDER[k]) end
+  local halfFull = math.max(1, math.floor(seats * HALF_FULL / #PLACES + 0.5))
   local slots = core.allocate(4 * #PLACES, true)
   for i, place in ipairs(PLACES) do
     core.writeSmallInteger(slots + 4 * (i - 1), (2 * (place[1] - place[2])) & 0xFFFF)
@@ -1485,7 +1506,8 @@ function riders.enable(env)
   local v = {
     UNITS = G.units, US = G.unitsState, TRIBES = G.tribes, TSTRIDE = G.tribeStride,
     MAXUNITS = G.maxUnits, MAXTRIBES = env.maxTribes, TICKS = G.ticks, CURRENT = current,
-    SPEEDS = speeds, HALFFULL = HALF_FULL, TILEBITS = tileBits,
+    SPEEDS = speeds, HALFFULL = halfFull, TILEBITS = tileBits, SEATMASK = seatMask,
+    BLOCKED = 0x1FF & ~seatMask, DESELECTSENT = env.deselectSent and 1 or 0,
     ALT = alt, RIDE = ride, TSLOT = tslot, RDAT = rd, RECORD = RECORD, TILES = 0x13A10,
     BIDS = G.buildingIds, BTYPE = G.buildingType, GATEFIRST = GATEHOUSES[1], GATELAST = GATEHOUSES[2], TOWER = TOWER, HEIGHT = HEIGHT,
     FALLDAMAGE = env.fallDamage or 50, BARDROP = env.barDrop or 0,

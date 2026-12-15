@@ -68,6 +68,17 @@ options:
   category:
   - '{{improvements}}'
   - '{{cat_siege_targeting}}'
+- url: improved-siegeengines.catapults.spare_friendly_walls
+  name: improved-siegeengines-catapults-spare-friendly-walls
+  text: '{{catapults_spare_walls_details}}'
+  display: UCP2Switch
+  contents:
+    type: boolean
+    value: true
+  header: '{{catapults_spare_walls}}'
+  category:
+  - '{{bugfixes}}'
+  - '{{cat_siege_targeting}}'
 - display: GroupBox
   hasHeader: true
   header: '{{tents_group}}'
@@ -121,6 +132,17 @@ options:
   - '{{ai}}'
   - '{{fixes}}'
   - '{{cat_siege_targeting}}'
+- url: improved-siegeengines.tents.end_placement
+  name: improved-siegeengines-tents-end-placement
+  text: '{{tents_end_placement_details}}'
+  display: UCP2Switch
+  contents:
+    type: boolean
+    value: true
+  header: '{{tents_end_placement}}'
+  category:
+  - '{{improvements}}'
+  - '{{cat_siege_crews}}'
 - url: improved-siegeengines.towers.orders
   name: improved-siegeengines-towers-orders
   text: '{{towers_orders_details}}'
@@ -208,6 +230,33 @@ options:
       type: boolean
       value: false
     header: '{{towers_ai_passengers}}'
+  - url: improved-siegeengines.towers.passenger_seats
+    name: improved-siegeengines-towers-passenger-seats
+    display: Number
+    contents:
+      type: integer
+      value: 4
+      min: 1
+      max: 9
+      step: 1
+    header: '{{towers_passenger_seats}}'
+    text: '{{towers_passenger_seats_tooltip}}'
+  - url: improved-siegeengines.towers.deselect_boarding
+    name: improved-siegeengines-towers-deselect-boarding
+    display: UCP2Switch
+    contents:
+      type: boolean
+      value: true
+    header: '{{towers_deselect_boarding}}'
+    text: '{{towers_deselect_boarding_tooltip}}'
+  - url: improved-siegeengines.towers.boarding_speech
+    name: improved-siegeengines-towers-boarding-speech
+    display: UCP2Switch
+    contents:
+      type: boolean
+      value: true
+    header: '{{towers_boarding_speech}}'
+    text: '{{towers_boarding_speech_tooltip}}'
   - url: improved-siegeengines.towers.passenger_slow
     name: improved-siegeengines-towers-passenger-slow
     display: UCP2Switch
