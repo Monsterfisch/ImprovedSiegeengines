@@ -5,8 +5,8 @@
   They stay ordinary units the whole time - drawn on the tower's top, moved with it every tick,
   at the docked tower's height (so arrows from below do a third of the damage and swords cannot
   reach them), ranged ones shooting while it rolls. When the tower is destroyed they fall off and
-  lose towers.fall_damage % of their full health (50 by default; those with less left die through
-  the game's own dying path, as all of them did before). The tower's health bar is drawn
+  lose towers.fall_damage % of their full health (100 by default: all die; those with less left
+  die through the game's own dying path). The tower's health bar is drawn
   towers.health_bar_drop % of its picture's height lower, below the deck the riders stand on, so
   they no longer cover it (both of the game's places that draw a unit's health bar). When it docks they are simply left standing on the docked
   tower, which covers the same 3x3.
@@ -1479,7 +1479,7 @@ function riders.enable(env)
       bars = { atUnits + BAR_UNITS_AT, atMap }
       for _, at in ipairs(bars) do expectBytes(at, { 0x6A, 0x10, 0xB9 }, "the health bar") end
     else
-      log(WARNING, "improved-siegeengines: siege tower health bars stay on top (the health bar drawing was not found)")
+      log(ERROR, "Siege tower health bars drawn lower is off. The health bar drawing was not found.")
     end
   end
   local ride = core.allocate(G.maxUnits * RECORD, true)
@@ -1510,7 +1510,7 @@ function riders.enable(env)
     BLOCKED = 0x1FF & ~seatMask, DESELECTSENT = env.deselectSent and 1 or 0,
     ALT = alt, RIDE = ride, TSLOT = tslot, RDAT = rd, RECORD = RECORD, TILES = 0x13A10,
     BIDS = G.buildingIds, BTYPE = G.buildingType, GATEFIRST = GATEHOUSES[1], GATELAST = GATEHOUSES[2], TOWER = TOWER, HEIGHT = HEIGHT,
-    FALLDAMAGE = env.fallDamage or 50, BARDROP = env.barDrop or 0,
+    FALLDAMAGE = env.fallDamage or 100, BARDROP = env.barDrop or 0,
     BOARDREACH = BOARD_REACH, STOPREACH = STOP_REACH, AIREACH = AI_REACH,
     BOARDABLE = boardable, AIRANGED = ranged, SLOTS = slots, ORIGS = originals,
     TILEAT = G.tileAt, PSTRIDE = env.playerStride, AITYPE = env.aiType, CREWNEEDED = env.crewNeeded,

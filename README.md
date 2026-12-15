@@ -137,7 +137,10 @@ Presets can set these options under `improved-siegeengines`:
 | `catapults.scatter` | 100 | AI shot scatter in percent. 0 removes scatter. |
 | `tents.variation` | 10 | Maximum distance short of firing range, in tiles. |
 | `towers.passenger_lift` | 4 | Passenger drawing height in pixels. |
+| `towers.fall_damage` | 100 | Percent of full health passengers lose when their tower is destroyed. 100 kills them. |
+| `towers.health_bar_drop` | 0 | How far down a siege tower's health bar is drawn, in percent of the tower. |
 | `oil.amount` | 41 | Tiles covered by one pot when oil spreading is enabled. |
+| `oil.impact` | 0 | Percent of full health enemy troops lose on and around the tile a poured pot lands on. 0 is off. |
 | `diagnostics.log` | false | Log AI catapult and trebuchet targeting decisions. |
 
 An AI file can set `ImprovedSiegeEngines_AILogic` (AIC Loader) to `false`: that AI keeps the

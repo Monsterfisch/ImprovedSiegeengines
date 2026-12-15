@@ -58,13 +58,13 @@ local MODULE_NAME = "improved-siegeengines"
 
 local DEFAULTS = {
   catapults = { enabled = false, on_the_way = false, other_enemies = false, scatter = 100,
-    drop_destroyed = false, stances = true, move_up = true, spare_friendly_walls = true },
+    drop_destroyed = false, stances = false, move_up = false, spare_friendly_walls = false },
   tents = { free = false, range = false, variation = 10, engineers = false, defensive_crews = false,
-    end_placement = true },
+    end_placement = false },
   towers = { dock = false, orders = false, crew = false, pits = true, pit_damage = 10, passengers = false, ai_passengers = false, passenger_lift = 4, passenger_slow = false,
-    fall_damage = 50, health_bar_drop = 38, passenger_seats = 4, deselect_boarding = true, boarding_speech = true },
+    fall_damage = 100, health_bar_drop = 0, passenger_seats = 4, deselect_boarding = false, boarding_speech = false },
   shields = { enabled = false },
-  oil = { aim = false, spread = false, amount = 41, damage = false, impact = 50 },
+  oil = { aim = false, spread = false, amount = 41, damage = false, impact = 0 },
   diagnostics = { log = false },
 }
 
@@ -1343,6 +1343,9 @@ local function enableCatapults()
   local harass = scan(AOB_HARASS, "the siege engines' target choice")
   expectBytes(harass + HARASS_HOOK[1], HARASS_HOOK[2], "the siege engines' target choice")
   expectBytes(harass + HARASS_BUILDING[1], HARASS_BUILDING[2], "the siege engines' building target")
+  -- the search found nothing: pop edi / mov [esi + 0x9D0], -50 / ... / ret 4 (no target)
+  local miss = harass + 0x341
+  expectBytes(miss, { 0x5F, 0xC7, 0x86, 0xD0, 0x09, 0x00, 0x00, 0xCE, 0xFF, 0xFF, 0xFF }, "the siege engines' target choice")
   local search = assemble(templates.catapultSearch, values())
   G.search = search
   G.live = assemble(templates.livePlayer, values({ PSTRIDE = P.STRIDE, PLORD = G.players + P.LORD,
@@ -1355,7 +1358,7 @@ local function enableCatapults()
     ALG_TILE = operand(harass, HARASS_RESULT, "the search result"),
     ALG_X = operand(harass, HARASS_TARGET_X, "the search result"),
     ALG_Y = operand(harass, HARASS_TARGET_Y, "the search result"),
-    SHOOT = harass + HARASS_SHOOT, AIM_BUILDING = harass + HARASS_BUILDING[1],
+    SHOOT = harass + HARASS_SHOOT, AIM_BUILDING = harass + HARASS_BUILDING[1], MISS = miss,
     BUIDS = G.buildings + B.UID,
     MAPORIENT = operand(harass, HARASS_MAP_ORIENTATION, "the map orientation"),
     DIRSTATE = operand(G.command, CMD_DIRECTIONS, "the direction finder"),
@@ -1434,6 +1437,13 @@ function bind.enableStances(moveUp)
   if rd32(setter + 11) ~= G.tribeStride then error("the troop layout could not be verified", 0) end
   local stance = rd32(setter + 19)
   local harass = scan(AOB_HARASS, "the siege engines' target choice")
+  -- a loaded map or save starts without the previous one's shooting engines
+  local function forget() bind.shooting, bind.shootingTick = {}, -1000 end
+  modules["map-extensions"]:registerSection("improved-siegeengines-stances", {
+    initialize = forget,
+    deserialize = forget,
+    serialize = function() end,
+  })
   local base = {
     UTRIBE = G.units + U.TRIBE, STANCE = stance, D = G.data, TICKS = G.ticks, US = G.unitsState,
     TRIBES = G.tribes, TSTRIDE = G.tribeStride,
@@ -1445,9 +1455,9 @@ function bind.enableStances(moveUp)
     return v
   end
   -- both player branches first, so nothing is written unless both check out
-  local sites, at = {}, 0
+  local sites, at = {}
   for _ = 1, 2 do
-    local ok, found = pcall(core.scanForAOB, bind.HUMAN_SIEGE, at == 0 and 0x400000 or at + 1, 0x700000)
+    local ok, found = pcall(core.scanForAOB, bind.HUMAN_SIEGE, at and at + 1)
     if not ok or not found then error("the catapult and trebuchet idle code: not found", 0) end
     at = found
     if rd32(at + 2) ~= G.units + bind.PENDING_ORDER then error("the unit layout could not be verified", 0) end
@@ -1492,9 +1502,9 @@ function bind.enableStances(moveUp)
     -- the same compare is in other units' code: the fire ballista's is the one 0xD7 bytes after a
     -- jne to it whose fall-through is `mov word [esi + targetingType], 3`
     local ballista, jne
-    local from = 0x400000
+    local from
     while not ballista do
-      local found, at = pcall(core.scanForAOB, bind.HUMAN_BALLISTA, from, 0x700000)
+      local found, at = pcall(core.scanForAOB, bind.HUMAN_BALLISTA, from)
       if not found or not at then error("the fire ballista's idle code: not found", 0) end
       local j = at - 0xD7
       if byte(j) == 0x0F and byte(j + 1) == 0x85 and (j + 6 + rd32(j + 2)) & 0xFFFFFFFF == at
@@ -1517,6 +1527,9 @@ function bind.enableStances(moveUp)
       error("the AI fire ballista's enemy distance is not the code this module knows", 0)
     end
     local playerGate, gate = u16(ballista + 7), u16(aiGate)
+    if playerGate == 0 or playerGate >= 0x8000 or gate == 0 or gate >= 0x8000 then
+      error("the fire ballista's enemy distance is not the code this module knows", 0)
+    end
     local original = {}
     for k = 0, 8 do original[#original + 1] = byte(ballista + k) end
     if gate > playerGate then
@@ -1530,7 +1543,7 @@ function bind.enableStances(moveUp)
     patch(ballista, jumpCode(ballista, stub, 9), 9)
   end)
   if not ok then
-    log(WARNING, MODULE_NAME .. ": fire ballistas on aggressive keep the game's targeting: " .. tostring(problem))
+    log(ERROR, "Fire ballistas on aggressive shooting buildings is off. " .. tostring(problem))
   end
   local mok, mproblem = pcall(bind.mangonelStance, with)
   if not mok then
@@ -1547,9 +1560,9 @@ end
 bind.MANGONEL_IDLE = "5B 83 C4 10 C3 66 81 BE ? ? ? ? ? ? 7E ? 0F B7 86 ? ? ? ? 66 3D 05 00 74 ? 66 3D 09 00 74 ? 5F C7 86"
 
 function bind.mangonelStance(with)
-  local ok, first = pcall(core.scanForAOB, bind.MANGONEL_IDLE, 0x400000, 0x700000)
+  local ok, first = pcall(core.scanForAOB, bind.MANGONEL_IDLE)
   if not ok or not first then error("the mangonel's idle code: not found", 0) end
-  local ok2, second = pcall(core.scanForAOB, bind.MANGONEL_IDLE, first + 1, 0x700000)
+  local ok2, second = pcall(core.scanForAOB, bind.MANGONEL_IDLE, first + 1)
   if not ok2 or not second then error("the tower ballista's idle code: not found", 0) end
   local at = first + 5
   if rd32(at + 3) ~= G.units + U.CLOSEST_ENEMY or rd32(at + 0xE) ~= G.units + U.TARGETING then
@@ -1893,7 +1906,10 @@ local function enableOil()
   bind.readBuildings()
   bind.readUnits()
   bind.readTileAt()
-  if O.oilImpact > 0 then bind.readTroops() end
+  if O.oilImpact > 0 then
+    bind.readTroops()
+    bind.readTeams()
+  end
   local engineer = scan(AOB_UPDATE_ENGINEER, "the engineer update")
   local pour = engineer + OILAT.ENGINEER_POUR[1]
   local deposit = operand(engineer, OILAT.ENGINEER_POUR, "the engineers' oil pots")
@@ -2214,13 +2230,17 @@ return {
     end
 
     local state = {}
-    state.catapults = O.catapults and try("catapults and trebuchets choosing targets", enableCatapults)
+    -- the target search serves the AI option and the player engines' stances
+    local search = (O.catapults or O.stances) and try("catapults and trebuchets choosing targets", enableCatapults)
+    state.catapults = O.catapults and search
     state.walking = O.onTheWay and state.catapults and try("catapults and trebuchets shooting on the way",
       function() state.ballistas = enableWalking() end)
     state.scatter = O.scatter < 100 and try("catapult and trebuchet scatter", enableScatter)
     state.standing = O.standing and try("siege engines dropping destroyed targets", enableStandingTargets)
-    state.stances = O.stances and try("player siege engines following their stance",
-      function() bind.enableStances(O.moveUp) end)
+    state.stances = O.stances and try("player siege engines following their stance", function()
+      if not search then error("the siege engines' target search is off", 0) end
+      bind.enableStances(O.moveUp)
+    end)
     state.spareWalls = O.spareWalls and try("friendly walls spared by thrown stones", bind.enableSpareWalls)
     state.tentEnd = O.tentEnd and try("siege engine placement ending with the engineers", bind.enableTentEnd)
     state.tents = (O.freeSpots or O.tentRange) and try("siege tent placement", enableTents)

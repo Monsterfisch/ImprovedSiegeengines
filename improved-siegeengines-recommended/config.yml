@@ -20,6 +20,15 @@ config-sparse:
           drop_destroyed:
             contents:
               suggested-value: true
+          stances:
+            contents:
+              suggested-value: true
+          move_up:
+            contents:
+              suggested-value: true
+          spare_friendly_walls:
+            contents:
+              suggested-value: true
         tents:
           range:
             contents:
@@ -31,6 +40,9 @@ config-sparse:
             contents:
               suggested-value: true
           defensive_crews:
+            contents:
+              suggested-value: true
+          end_placement:
             contents:
               suggested-value: true
         towers:
@@ -52,6 +64,18 @@ config-sparse:
           crew:
             contents:
               suggested-value: true
+          fall_damage:
+            contents:
+              suggested-value: 50
+          health_bar_drop:
+            contents:
+              suggested-value: 38
+          deselect_boarding:
+            contents:
+              suggested-value: true
+          boarding_speech:
+            contents:
+              suggested-value: true
         shields:
           enabled:
             contents:
@@ -66,4 +90,7 @@ config-sparse:
           damage:
             contents:
               suggested-value: true
+          impact:
+            contents:
+              suggested-value: 50
   plugins: {}

@@ -180,26 +180,22 @@ templates.clearAt = [[
 -- An AI without this module's AI logic (LOGIC by AI type) keeps the game's search.
 -- With the log on, an engine's pick goes to lua (PICKLOG) only when its target tile changed
 -- (PICKED: the last tile per unit, PICKS units).
+-- A player engine the stance code marked (D + 0x18) uses only this module's search, whether the AI
+-- option is on or not; finding nothing returns no target as the game's search does, without its
+-- failure count (16 misses put an AI engine into relocation).
 templates.catapultHook = [[
-  cmp dword [D + 0x00], 0
-  je .vanilla
-  cmp ecx, 2
-  je .go
-  cmp ecx, 3
-  jne .vanilla
-.go:
-  pushad
   cmp esi, [D + 0x18]
-  jne .logic
+  jne .ai
+  pushad
   mov eax, [TICKS]
   cmp eax, [D + 0x1C]
-  jne .logic
+  jne .stale
   mov dword [D + 0x18], 0
   mov dword [D + 0x58], 0
   mov [D + 0x28], ebp
   mov eax, [RANGE + ecx*4 + 37*4]
   sub eax, 2
-  jle .none
+  jle .miss
   mov [D + 0x30], eax
   movsx eax, word [esi + 0x6D8]
   mov [D + 0x20], eax
@@ -208,8 +204,22 @@ templates.catapultHook = [[
   mov dword [D + 0x2C], 0
   call SEARCH
   test eax, eax
-  jz .none
+  jz .miss
   jmp .found
+.miss:
+  popad
+  jmp MISS
+.stale:
+  popad
+.ai:
+  cmp dword [D + 0x00], 0
+  je .vanilla
+  cmp ecx, 2
+  je .go
+  cmp ecx, 3
+  jne .vanilla
+.go:
+  pushad
 .logic:
   imul eax, ebp, PSTRIDE
   mov eax, [PLAYERS + eax + AITYPE]
@@ -2477,8 +2487,8 @@ templates.oilFire = [[
 -- With building damage on, a flammable building it touches loses a third of its health at most,
 -- less the further from the landing tile the oil that reaches it is.
 -- oilImpact(owner, mx, my, height, strength), cdecl, in place of the fire an engineer's pour starts
--- where it lands (entity 8, spawned only by UpdateEngineer's pour): every unit on the ground of that tile and the eight round it - not the pouring
--- player's own - loses PCT % of its full health at once (killed through the game's dying fields
+-- where it lands (entity 8, spawned only by UpdateEngineer's pour): every unit on the ground of that tile and the eight round it - not those of
+-- the pouring player's team (TEAMS) - loses PCT % of its full health at once (killed through the game's dying fields
 -- when nothing is left), then the oil burns as before (SPREAD).
 templates.oilImpact = [[
   push ebx
@@ -2519,9 +2529,16 @@ templates.oilImpact = [[
   jne .unit
   cmp word [UNITS + 0xBC + edi], 0x10
   jg .unit
-  mov ax, [UNITS + 0x96 + edi]
-  cmp ax, [esp + 0x14]
+  movsx eax, word [UNITS + 0x96 + edi]
+  cmp eax, 1
+  jl .enemy
+  cmp eax, 8
+  jg .enemy
+  movsx edx, word [esp + 0x14]
+  mov edx, [TEAMS + edx*4]
+  cmp [TEAMS + eax*4], edx
   je .unit
+.enemy:
   mov ecx, [UNITS + 0x3CC + edi]
   test ecx, ecx
   jle .unit
@@ -3039,8 +3056,8 @@ templates.oilGame = [[
 -- target; esi = unit * 0x490, ebx = unit). A pending order (5 / 0x16) or an order the player
 -- gave (a unit, ground, a building, a wall, an object) keeps the game's code.
 -- Stand ground: nothing. Defensive: buildings. Aggressive: units, then buildings.
--- Buildings come from the AI's building search (its hook runs this module's search for an
--- engine marked in D + 0x18 this tick). Nothing found: lua may move it up toward its group.
+-- Buildings come from this module's search, run through the AI's building search for the
+-- engine marked in D + 0x18 this tick. Nothing found: lua may move it up toward its group.
 ---------------------------------------------------------------------------------------
 templates.humanSiege = [[
   mov al, [esi + PENDING]

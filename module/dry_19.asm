@@ -1,0 +1,17 @@
+use32
+org 0x30000000
+RESUME = 0x51CB22
+UNITTILE = 0x145D110
+OIL = 0x30001400
+TARGETING = 0x145D3D8
+POURABLE = 0x30059390
+FAIL = 0x51C9A7
+cmp dword [OIL + 0x00], 0
+je L_take
+mov eax, [edx + UNITTILE]
+call POURABLE
+test eax, eax
+jz FAIL
+L_take:
+mov word [esi + TARGETING], 0x14
+jmp RESUME
