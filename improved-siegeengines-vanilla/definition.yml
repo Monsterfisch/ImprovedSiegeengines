@@ -1,7 +1,7 @@
 name: improved-siegeengines-vanilla
 display-name: Improved Siegeengines Vanilla
 author: Monsterfish
-version: 1.0.49
+version: 1.0.50
 type: plugin
 game:
 - SHC==1.41
@@ -17,4 +17,4 @@ meta:
 dependencies:
   framework: '>=3.0.7'
   frontend: '>=1.0.17'
-  improved-siegeengines: ^1.0.49
+  improved-siegeengines: ^1.0.50

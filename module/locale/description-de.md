@@ -1,3 +1,3 @@
 # Improved Siegeengines
 
-Verbessert den Kampfeinsatz von KI-Katapulten, Triboken, Belagerungstürmen und Schilden. Belagerungstürme können an mehr Mauern andocken und Truppen tragen: Wähle Fußsoldaten und klicke zum Einsteigen auf einen eigenen Belagerungsturm. Öl-Ingenieure können Feuer auf freiem Gelände ausbreiten.
+Verbessert den Kampfeinsatz von KI-Katapulten, Triboken, Belagerungstürmen und Schilden. Belagerungstürme können an mehr Mauern andocken und Truppen tragen: Wähle Fußsoldaten und klicke zum Einsteigen auf einen eigenen Belagerungsturm. Öl-Ingenieure können Feuer auf freiem Gelände ausbreiten. Tötungsgruben an der Andockstelle eines Belagerungsturms werden vorher entfernt (der Turm verliert pro Grube etwas Lebenspunkte), damit der Turm nicht mehr zu fehlerhaftem Boden zerfällt. Geschosse deiner Belagerungsgeräte senken eigene und verbündete Mauern nicht mehr, und auf Stellung halten schießen deine Katapulte, Triboke und Mangen nur auf Befehl.

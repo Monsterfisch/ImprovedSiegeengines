@@ -82,6 +82,9 @@ config-sparse:
           passenger_lift:
             contents:
               suggested-value: 0
+          passenger_seats:
+            contents:
+              suggested-value: 4
         shields:
           enabled:
             contents:

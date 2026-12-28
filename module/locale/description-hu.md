@@ -1,3 +1,3 @@
 # Improved Siegeengines
 
-Javítja az MI katapultjainak, hajítógépeinek, ostromtornyainak és pajzsainak harci működését. Az ostromtornyok több falhoz dokkolhatnak és csapatokat szállíthatnak: jelölj ki gyalogosokat, és kattints egy saját ostromtoronyra a beszálláshoz. Az olajos mérnökök nyílt terepen is terjeszthetik a tüzet.
+Javítja az MI katapultjainak, hajítógépeinek, ostromtornyainak és pajzsainak harci működését. Az ostromtornyok több falhoz dokkolhatnak és csapatokat szállíthatnak: jelölj ki gyalogosokat, és kattints egy saját ostromtoronyra a beszálláshoz. Az olajos mérnökök nyílt terepen is terjeszthetik a tüzet. A csapdagödröket ott, ahol az ostromtorony a falhoz áll, előbb eltávolítja (a torony gödrönként veszít némi életet), így már nem esik szét hibás talajjá. Az ostromgépeid kövei többé nem süllyesztik a saját vagy szövetséges falakat, és helytartás állásban a katapultjaid, trebuchetjeid és kővetőgépeid csak arra lőnek, amire parancsot adsz.

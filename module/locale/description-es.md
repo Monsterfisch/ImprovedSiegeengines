@@ -1,3 +1,3 @@
 # Improved Siegeengines
 
-Mejora cómo combaten las catapultas, trabuquetes, torres de asedio y escudos de la IA. Las torres de asedio pueden acoplarse a más murallas y transportar tropas: selecciona infantería y haz clic en una torre aliada para embarcar. Los ingenieros con aceite pueden extender fuego por terreno despejado.
+Mejora cómo combaten las catapultas, trabuquetes, torres de asedio y escudos de la IA. Las torres de asedio pueden acoplarse a más murallas y transportar tropas: selecciona infantería y haz clic en una torre aliada para embarcar. Los ingenieros con aceite pueden extender fuego por terreno despejado. Los pozos de muerte donde se acopla una torre de asedio se eliminan antes (la torre pierde algo de vida por cada uno), para que ya no se rompa en suelo defectuoso. Las piedras de tus máquinas de asedio ya no rebajan tus propias murallas ni las aliadas, y en mantener posición tus catapultas, trebuchets y mangoneles solo disparan a lo que ordenes.

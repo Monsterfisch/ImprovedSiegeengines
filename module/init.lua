@@ -48,7 +48,7 @@
   siege logic: the targets, shooting on the way and scatter in 1, the tents by range, the
   engineers, the tower orders and docking in 3, 4 and its passengers in 5 are off for it.
 
-  5. Siege tower passengers (riders.lua): foot soldiers ride on top of a siege tower, up to 4 (passenger_seats, 1-9),
+  5. Siege tower passengers (riders.lua): foot soldiers ride on top of a siege tower, up to passenger_seats (1-9),
      shooting from there while it rolls; AI towers take on their own ranged troops close by.
 ]]
 
@@ -61,8 +61,8 @@ local DEFAULTS = {
     drop_destroyed = false, stances = false, move_up = false, spare_friendly_walls = false },
   tents = { free = false, range = false, variation = 10, engineers = false, defensive_crews = false,
     end_placement = false },
-  towers = { dock = false, orders = false, crew = false, pits = true, pit_damage = 10, passengers = false, ai_passengers = false, passenger_lift = 4, passenger_slow = false,
-    fall_damage = 100, health_bar_drop = 0, passenger_seats = 4, deselect_boarding = false, boarding_speech = false },
+  towers = { dock = false, orders = false, crew = false, pits = false, pit_damage = 10, passengers = false, ai_passengers = false, passenger_lift = 4, passenger_slow = false,
+    fall_damage = 100, health_bar_drop = 0, passenger_seats = 9, deselect_boarding = false, boarding_speech = false },
   shields = { enabled = false },
   oil = { aim = false, spread = false, amount = 41, damage = false, impact = 0 },
   diagnostics = { log = false },
@@ -1525,8 +1525,7 @@ function bind.enableStances(moveUp)
     end
     -- the AI's "enemy near enough to look" distance and the player's are made equal (Rebalancer
     -- sets the player's from fbal_range but the AI's from towerbal_range), so both search alike;
-    -- both take the larger one: lowering the AI's left AI fire ballistas blind to enemies they
-    -- could reach (1.0.45)
+    -- both take the larger one, so AI fire ballistas still look for enemies they can reach
     local aiGate = jne + 6 + FB.FB_GATE
     expectBytes(aiGate - 7, FB.FB_ENEMY[2], "the AI fire ballista's enemy distance")
     if rd32(aiGate - 4) ~= G.units + U.CLOSEST_ENEMY then
@@ -1553,7 +1552,7 @@ function bind.enableStances(moveUp)
   end
   local mok, mproblem = pcall(bind.mangonelStance, with)
   if not mok then
-    log(WARNING, MODULE_NAME .. ": mangonels keep shooting by themselves on stand ground: " .. tostring(mproblem))
+    log(ERROR, MODULE_NAME .. ": mangonels keep shooting by themselves on stand ground: " .. tostring(mproblem))
   end
   G.mangonelStance = mok
   wr32(G.data + 0x150, moveUp and 1 or 0)
@@ -1561,16 +1560,21 @@ end
 
 -- UpdateMangonel's player idle code: cmp word [esi + closestEnemyMicroDistance], <distance> (set by
 -- Rebalancer) / jle <acquire> / movzx eax, word [esi + targetingType] / cmp ax, 5 / je / cmp ax, 9 /
--- je / pop edi (no target). The same code follows in UpdateBallista (tower ballistas), so the
--- first of the two is the mangonel's.
+-- je / pop edi (no target). The same code follows in another unit's update, so it is looked for
+-- only within 0x400 bytes of UpdateMangonel, taken from the unit update table. The table is read
+-- while the extensions load: other modules (Outpost Control) replace its siege entries on enable.
 bind.MANGONEL_IDLE = "5B 83 C4 10 C3 66 81 BE ? ? ? ? ? ? 7E ? 0F B7 86 ? ? ? ? 66 3D 05 00 74 ? 66 3D 09 00 74 ? 5F C7 86"
+bind.mangonelFound, bind.mangonelUpdate = pcall(function()
+  return rd32(operand(scan(AOB_UPDATE_CALL, "where every unit's update function is called"),
+    UPDATE_TABLE, "the unit update table") + UT.MANGONEL * 4)
+end)
 
 function bind.mangonelStance(with)
-  local ok, first = pcall(core.scanForAOB, bind.MANGONEL_IDLE)
-  if not ok or not first then error("the mangonel's idle code: not found", 0) end
-  local ok2, second = pcall(core.scanForAOB, bind.MANGONEL_IDLE, first + 1)
-  if not ok2 or not second then error("the tower ballista's idle code: not found", 0) end
-  local at = first + 5
+  if not bind.mangonelFound then error(bind.mangonelUpdate, 0) end
+  local update = bind.mangonelUpdate
+  local ok, found = pcall(core.scanForAOB, bind.MANGONEL_IDLE, update, update + 0x400)
+  if not ok or not found or found == 0 then error("the mangonel's idle code: not found", 0) end
+  local at = found + 5
   if rd32(at + 3) ~= G.units + U.CLOSEST_ENEMY or rd32(at + 0xE) ~= G.units + U.TARGETING then
     error("the unit layout could not be verified", 0)
   end

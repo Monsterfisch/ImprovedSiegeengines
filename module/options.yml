@@ -195,7 +195,7 @@ options:
   display: UCP2Switch
   contents:
     type: boolean
-    value: true
+    value: false
   header: '{{towers_pits}}'
   category:
   - '{{bugfixes}}'
@@ -235,7 +235,7 @@ options:
     display: Number
     contents:
       type: integer
-      value: 4
+      value: 9
       min: 1
       max: 9
       step: 1

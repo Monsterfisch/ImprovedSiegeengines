@@ -1,3 +1,3 @@
 # Improved Siegeengines
 
-Yapay zekânın mancınık, trebuşe, kuşatma kulesi ve taşınabilir kalkan kullanımını iyileştirir. Kuşatma kuleleri daha fazla sura yanaşabilir ve birlik taşıyabilir. Piyadeleri bindirmek için onları seçip dost bir kuşatma kulesine tıklayın. Yağ taşıyan mühendisler açık alanda ateşi yayabilir.
+Yapay zekânın mancınık, trebuşe, kuşatma kulesi ve taşınabilir kalkan kullanımını iyileştirir. Kuşatma kuleleri daha fazla sura yanaşabilir ve birlik taşıyabilir. Piyadeleri bindirmek için onları seçip dost bir kuşatma kulesine tıklayın. Yağ taşıyan mühendisler açık alanda ateşi yayabilir. Kuşatma kulesinin yanaştığı yerdeki öldürme çukurları önce kaldırılır (kule her biri için biraz can kaybeder), böylece kule artık bozuk zemine dönüşmez. Kuşatma makinelerinizin taşları artık kendi veya müttefik surlarınızı alçaltmaz ve yerinde dur duruşunda mancınıklarınız, trebüşeleriniz ve mangonelleriniz yalnızca emrettiğiniz hedeflere ateş eder.
